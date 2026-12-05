@@ -1,0 +1,95 @@
+name: "Terragrunt Apply"
+
+# Runs on merge to main. Applies each environment in order:
+#   dev (automatic) -> stage (manual approval) -> prod (manual approval)
+# The approvals are enforced by GitHub Environments (Settings > Environments):
+#   create "stage" and "production" with required reviewers.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terragrunt-apply.yml'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terragrunt-apply
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TG_VERSION: "0.67.16"
+  TOFU_VERSION: "1.8.8"
+
+jobs:
+  apply-dev:
+    name: Apply dev
+    # Private EKS endpoints require VPC-connected runners.
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEV_APPLY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Terragrunt
+      - name: Terragrunt run-all apply (dev)
+          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tg_version: ${{ env.TG_VERSION }}
+          tg_dir: terraform/live/dev
+          tg_command: "run-all apply --terragrunt-non-interactive"
+
+  apply-stage:
+    name: Apply stage
+    needs: apply-dev
+    # Private EKS endpoints require VPC-connected runners.
+    runs-on: [self-hosted, linux, eks-private]
+    environment: stage # required reviewers = manual approval gate
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_STAGE_APPLY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Terragrunt
+      - name: Terragrunt run-all apply (stage)
+          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tg_version: ${{ env.TG_VERSION }}
+          tg_dir: terraform/live/stage
+          tg_command: "run-all apply --terragrunt-non-interactive"
+
+  apply-prod:
+    name: Apply prod
+    needs: apply-stage
+    # Private EKS endpoints require VPC-connected runners.
+    runs-on: [self-hosted, linux, eks-private]
+    environment: production # required reviewers = manual approval gate
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PROD_APPLY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Terragrunt
+      - name: Terragrunt run-all apply (prod)
+          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tg_version: ${{ env.TG_VERSION }}
+          tg_dir: terraform/live/prod
+          tg_command: "run-all apply --terragrunt-non-interactive"

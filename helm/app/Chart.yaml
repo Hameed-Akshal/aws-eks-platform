@@ -1,0 +1,10 @@
+apiVersion: v2
+name: color-app
+description: Green/red/yellow demo app served by non-root nginx behind ingress-nginx
+type: application
+
+# Chart version. Bump on chart/template changes.
+version: 0.2.0
+
+# Version of the app being deployed.
+appVersion: "2.0.0"

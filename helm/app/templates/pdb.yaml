@@ -1,0 +1,17 @@
+{{- if .Values.pdb.enabled }}
+{{- range $color := list "green" "red" "yellow" }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $color }}-app
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $color }}-app
+spec:
+  minAvailable: {{ $.Values.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      app: {{ $color }}-app
+{{- end }}
+{{- end }}

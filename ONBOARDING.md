@@ -1,0 +1,315 @@
+# Onboarding — start here
+
+Welcome! This guide gets a new engineer from "I just cloned the repo" to confidently
+making changes. Read this first, then dip into the others as needed.
+
+| Doc | Read it for |
+|---|---|
+| **ONBOARDING.md** (this) | The mental model + how a change flows end-to-end |
+| [README.md](README.md) | Architecture diagrams, provisioning steps, example data |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | PR workflow, CI scenarios, runbook, troubleshooting |
+| [tools.md](tools.md) | What each tool/add-on is and why it's here |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Repository structure, ownership, and Mermaid flow diagrams |
+
+---
+
+## 1. The 60-second mental model
+
+This repo builds and runs an **Amazon EKS (Kubernetes) platform** on AWS, plus a tiny
+demo "color app". Two halves:
+
+1. **Infrastructure** (`terraform/`) — the AWS cluster and everything in it, described as
+   code and applied with **Terragrunt + OpenTofu**.
+2. **Application** (`apps/`, `helm/`, `kubernetes/`) — container images built to **ECR** and
+   deployed through Helm. Raw manifests are validated as reference examples but are not
+   applied by CI.
+
+**Nothing is changed by hand.** You edit files, open a **Pull Request**, and **GitHub Actions**
+plans/builds. When the PR is merged, Actions applies the change. Humans approve the risky
+steps (stage/prod). This is "GitOps": Git is the source of truth.
+
+```mermaid
+flowchart LR
+  you([You]) -->|edit + PR| git[GitHub]
+  git -->|plan / build / checks| review{Review & approve}
+  review -->|merge| apply[GitHub Actions applies]
+  apply --> aws[(AWS / EKS)]
+```
+
+---
+
+## 2. Three ideas that explain the whole `terraform/` folder
+
+**a) Modules = reusable building blocks.** `terraform/modules/01-vpc`, `02-eks`, … each do
+**one job**. They don't know about environments; they take inputs and create AWS/K8s resources.
+
+**b) Environments = values, not code.** `terraform/live/dev|stage|prod/env.hcl` hold the
+*values* for each environment (CIDRs, sizes, domains, feature toggles). Same modules,
+different numbers.
+
+**c) Terragrunt wires them together.** For each environment there's one tiny **unit** per
+module (`live/dev/eks/terragrunt.hcl`, …). Terragrunt reads the env values, feeds them to the
+module, stores a **separate state file** per unit, and runs them in the right order using
+`dependency` blocks:
+
+```
+vpc → eks → node-group → addons → platform → autoscaler
+                    └→ observability
+eks → eks-access,  ecr (standalone)
+```
+
+So "deploy dev" = `cd terraform/live/dev && terragrunt run-all apply`, and Terragrunt figures
+out the order.
+
+> Values flow in one direction: **`env.hcl` → `_envcommon/<component>.hcl` → module**.
+
+---
+
+## 3. A change's journey (read this twice)
+
+### Infrastructure change (e.g. bump node size, enable an add-on)
+1. Branch, edit `terraform/live/<env>/env.hcl` (or a module), push, open a **PR**.
+2. CI runs automatically:
+   - `terragrunt-plan` → posts the **plan** (what will change) as a PR comment, for dev/stage/prod.
+   - `ci-checks` → format/lint/security scans. `infracost` → cost delta.
+3. A teammate **reviews the plan** and approves the PR. You **merge to main**.
+4. `terragrunt-apply` runs: **dev applies automatically**, then **stage** and **prod** each
+   **pause for a human to approve** (GitHub Environments).
+
+### Application change (e.g. edit the app, ship a new version)
+1. Edit `apps/green/` (etc.), push, open a **PR**.
+2. `docker` **builds, tests, and scans** the image (no push yet).
+3. Merge to main → `docker` **pushes** the image to ECR tagged with the git commit SHA,
+   **signs** it (Cosign), and attaches an **SBOM**.
+4. `app-deploy` then **auto-deploys to dev**. To promote to stage/prod, run the deploy
+   workflow **manually** with that image tag (see recipes).
+
+> Why two steps for apps? Building an image and deciding *where* to run it are separate
+> concerns. Dev is automatic; stage/prod are deliberate.
+
+The full CI/CD picture (triggers, jobs, approvals) is the **sequence diagram in
+[README §1](README.md)** and the **table in [CONTRIBUTING §CI scenarios](CONTRIBUTING.md)**.
+
+---
+
+## 4. Your first day
+
+1. **Get tooling** (versions in [README §4](README.md)): `opentofu`, `terragrunt`, `awscli`,
+   `kubectl`, `helm`, `docker`.
+2. **Get read access** to AWS (an IAM user/role) and run:
+   ```bash
+   aws eks update-kubeconfig --name dev-demo --region <region>
+   kubectl get nodes
+   kubectl get pods -A
+   ```
+3. **Explore safely** — a plan never changes anything:
+   ```bash
+   cd terraform/live/dev
+   terragrunt run-all plan        # see what exists / would change
+   ```
+4. **Read** `README.md` (architecture) and skim `tools.md`.
+
+---
+
+## 5. "I want to…" recipes
+
+**…change the app's content / version**
+Edit `apps/<color>/index.html` (or Dockerfile) → PR → merge. Image builds + auto-deploys to
+dev. Promote:
+```bash
+gh workflow run helm.yml -f cluster_name=prod-demo -f image_tag=<git-sha>
+```
+
+**…change an infra value (size, CIDR, version)**
+Edit `terraform/live/<env>/env.hcl` → PR (review the plan) → merge → approve the env apply.
+
+**…enable an add-on (Loki, cert-manager, …)**
+Flip its `enable_*` toggle in `env.hcl` → PR → merge → approve. Then it's applied by the
+relevant unit (`addons` / `platform` / `observability`). See the toggle list in
+[README §8](README.md).
+
+**…add a brand-new tool or environment**
+Follow [CONTRIBUTING §3/§4](CONTRIBUTING.md) (new module / new environment).
+
+**…roll back the app**
+Re-run the deploy workflow with a previous image tag:
+```bash
+gh workflow run helm.yml -f cluster_name=prod-demo -f image_tag=<older-sha>
+```
+
+**…tear down an environment** (manual, deliberate)
+```bash
+gh workflow run terragrunt-destroy.yml -f environment=dev -f confirm=destroy
+```
+
+**…debug a failed pipeline or pod**
+See the troubleshooting table in [CONTRIBUTING §8](CONTRIBUTING.md).
+
+---
+
+## 6. Environments & promotion
+
+| Env | Purpose | Apply on merge | Typical config |
+|---|---|---|---|
+| **dev** | fast iteration | automatic | spot nodes, 1 NAT, minimal platform add-ons |
+| **stage** | prod-like validation | needs approval | on-demand, HA NAT, some add-ons on |
+| **prod** | production | needs approval | HA, all add-ons on, real domains/certs |
+
+A change flows **dev → stage → prod**; higher environments require explicit human approval.
+
+The dev EKS API is public but CIDR-restricted for GitHub-hosted runner testing. Stage and prod
+remain private-only; their cluster-facing GitHub Actions jobs must run on a self-hosted runner
+labeled `self-hosted`, `linux`, and `eks-private` with VPC connectivity.
+
+---
+
+## 7. Secrets — the one rule
+
+**Never commit secrets.** `env.hcl` is in Git, so it only holds non-secret config. Secrets
+(Slack webhook, PagerDuty key, Grafana password/SSO) are read from **environment variables**
+at apply time, and app/runtime secrets come from **AWS Secrets Manager** via External Secrets.
+Details: [CONTRIBUTING §6](CONTRIBUTING.md).
+
+---
+
+## 8. Glossary
+
+- **OpenTofu** — runs the Terraform code (open-source Terraform).
+- **Terragrunt** — orchestrates OpenTofu across modules/environments (state, order, DRY).
+- **Module** — a reusable unit of infra (`terraform/modules/NN-*`).
+- **Unit** — one module instance for one environment (`terraform/live/<env>/<comp>`), with its
+  own state file.
+- **`env.hcl`** — all input values for an environment.
+- **`dependency`** — how one unit consumes another's outputs (sets apply order).
+- **OIDC** — how GitHub Actions gets short-lived AWS credentials (no stored keys).
+- **ECR** — AWS's private container registry.
+- **Helm chart** — packaged Kubernetes manifests (the color app lives in `helm/app`).
+- **Add-on / toggle** — optional platform tool enabled via an `enable_*` flag in `env.hcl`.
+
+---
+
+## 9. Hello-world: your first PR (worked example)
+
+A tiny, safe, **dev-only** change so you can watch the whole machine run.
+
+**1) Branch and make a one-line change**
+```bash
+git checkout -b chore/bump-dev-nodes
+# in terraform/live/dev/env.hcl change:  node_max_size = 5  ->  node_max_size = 6
+```
+
+**2) Open the PR**
+```bash
+git commit -am "dev: raise node_max_size to 6"
+git push -u origin chore/bump-dev-nodes
+# open the PR in GitHub
+```
+
+**3) What you'll see on the PR (automatically)**
+- `terragrunt-plan` comments something like:
+  ```
+  # module.node_group ... aws_eks_node_group.general will be updated in-place
+  ~ scaling_config { max_size = 5 -> 6 }
+  Plan: 0 to add, 1 to change, 0 to destroy.
+  ```
+- `ci-checks` shows green (fmt/lint/validate).
+
+**4) Review → merge**
+A teammate approves; you click **Merge**.
+
+**5) What happens after merge**
+- `terragrunt-apply` starts. The **Apply dev** job runs and applies the change
+  automatically. **Apply stage** and **Apply prod** jobs appear but sit in
+  **"Waiting"** until a reviewer approves them (and this change is dev-only, so you'd just
+  leave them, or they no-op).
+
+**6) Confirm**
+```bash
+aws eks update-kubeconfig --name dev-demo --region us-east-2
+kubectl get nodes
+```
+
+That's the entire loop: **edit → PR → plan → review → merge → apply**. Everything else is a
+bigger version of this.
+
+---
+
+## 10. Sequence diagrams per scenario
+
+### Infrastructure change
+```mermaid
+sequenceDiagram
+  actor You
+  participant GH as GitHub
+  participant CI as Actions
+  participant AWS
+  You->>GH: push branch + open PR (terraform/**)
+  CI->>AWS: terragrunt run-all plan (OIDC)
+  CI-->>GH: plan comment + ci-checks + infracost
+  You->>GH: review plan, approve, merge
+  CI->>AWS: apply dev (auto)
+  CI-->>You: wait for stage approval
+  You->>CI: approve stage
+  CI->>AWS: apply stage
+  CI-->>You: wait for prod approval
+  You->>CI: approve prod
+  CI->>AWS: apply prod
+```
+
+### Application change
+```mermaid
+sequenceDiagram
+  actor You
+  participant GH as GitHub
+  participant CI as Actions
+  participant ECR
+  participant EKS
+  You->>GH: edit apps/** + open PR
+  CI->>CI: docker build + test + Trivy scan (no push)
+  You->>GH: merge to main
+  CI->>ECR: push image :<git-sha> + Cosign sign + SBOM attest
+  CI->>EKS: app-deploy -> helm upgrade (DEV, auto)
+  Note over You,EKS: Promote to stage/prod = manual helm.yml dispatch
+```
+
+### Manual promotion / ops
+```mermaid
+sequenceDiagram
+  actor You
+  participant GH as Actions
+  participant EKS
+  You->>GH: Run workflow helm.yml (cluster=prod-demo, image_tag=<sha>)
+  GH->>EKS: helm upgrade --install color-app (prod)
+  You->>GH: (teardown) Run terragrunt-destroy (env, confirm=destroy)
+```
+
+---
+
+## 11. EKS provisioning flow (what `apply` builds, in order)
+
+```mermaid
+flowchart TB
+  start([terragrunt run-all apply]) --> state[(create S3 state + DynamoDB lock)]
+  state --> vpc[01 VPC: subnets, IGW, NAT, routes]
+  vpc --> eks[02 EKS: control plane, IAM, OIDC]
+  eks --> ng[03 Node group]
+  eks --> acc[04 EKS access entries]
+  eks --> iu[09 Image-updater IAM]
+  ng --> addons[05 Core add-ons + optional tools]
+  addons --> plat[06 Platform: nginx, ArgoCD, metrics, KEDA, Kyverno, Falco, Trivy, OpenCost]
+  plat --> autosc[07 Autoscaler: Karpenter / CA]
+  addons --> obs[10 Observability: Loki, Tempo, OTel, dashboards, alerts]
+  ecr[08 ECR repos]:::indep
+  classDef indep fill:#eee,stroke:#999,stroke-dasharray:4;
+```
+
+> This renders as an image on GitHub. To export a PNG/SVG, paste the block into
+> https://mermaid.live or run `mmdc` (mermaid-cli).
+
+---
+
+## 12. Where to go next
+
+- Make a **tiny dev-only PR** (e.g. bump `node_max_size` in `dev/env.hcl`) and watch the plan.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) end-to-end before your first infra change.
+- Ask: *which environment does my change apply to on merge?* (That's your blast radius.)

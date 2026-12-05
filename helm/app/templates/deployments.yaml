@@ -1,0 +1,81 @@
+{{- range $color := list "green" "red" "yellow" }}
+{{- $cfg := index $.Values $color }}
+{{- $tag := $cfg.image.tag | default $.Values.imageTag | default $.Chart.AppVersion }}
+{{- $digest := $cfg.image.digest }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $color }}-app
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $color }}-app
+spec:
+  {{- if not $.Values.autoscaling.enabled }}
+  replicas: {{ $.Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      app: {{ $color }}-app
+  template:
+    metadata:
+      labels:
+        app: {{ $color }}-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if $.Values.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: {{ $color }}-app
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: {{ $color }}-app
+      {{- end }}
+      containers:
+        - name: {{ $color }}-container
+          image: "{{- if $digest }}{{ $cfg.image.repository }}@{{ $digest }}{{ else }}{{ $cfg.image.repository }}:{{ $tag }}{{ end }}"
+          ports:
+            - containerPort: {{ $.Values.containerPort }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            {{- toYaml $.Values.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /{{ $color }}/index.html
+              port: {{ $.Values.containerPort }}
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /{{ $color }}/index.html
+              port: {{ $.Values.containerPort }}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+{{- end }}

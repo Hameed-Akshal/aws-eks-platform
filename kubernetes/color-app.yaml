@@ -1,0 +1,253 @@
+# Raw-manifest equivalent of the helm/app chart. Deploy EITHER this OR the Helm
+# chart (both target the same namespace/objects). The __IMAGE_TAG__ placeholder is
+# replaced manually for validation with an immutable image tag; CI does not apply this file.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: color-app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: green-app
+  namespace: color-app
+  labels:
+    app: green-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: green-app
+  template:
+    metadata:
+      labels:
+        app: green-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: green-container
+          image: 462223589569.dkr.ecr.us-east-2.amazonaws.com/green:__IMAGE_TAG__
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 100Mi
+          readinessProbe:
+            httpGet:
+              path: /green/index.html
+              port: 8080
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: yellow-app
+  namespace: color-app
+  labels:
+    app: yellow-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: yellow-app
+  template:
+    metadata:
+      labels:
+        app: yellow-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: yellow-container
+          image: 462223589569.dkr.ecr.us-east-2.amazonaws.com/yellow:__IMAGE_TAG__
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 100Mi
+          readinessProbe:
+            httpGet:
+              path: /yellow/index.html
+              port: 8080
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: red-app
+  namespace: color-app
+  labels:
+    app: red-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: red-app
+  template:
+    metadata:
+      labels:
+        app: red-app
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: red-container
+          image: 462223589569.dkr.ecr.us-east-2.amazonaws.com/red:__IMAGE_TAG__
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 100Mi
+          readinessProbe:
+            httpGet:
+              path: /red/index.html
+              port: 8080
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nginx-cache
+              mountPath: /var/cache/nginx
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nginx-cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: color-app
+  name: green-service
+  labels:
+    app: green-app
+spec:
+  type: ClusterIP
+  selector:
+    app: green-app
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: color-app
+  name: yellow-service
+  labels:
+    app: yellow-app
+spec:
+  type: ClusterIP
+  selector:
+    app: yellow-app
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: color-app
+  name: red-service
+  labels:
+    app: red-app
+spec:
+  type: ClusterIP
+  selector:
+    app: red-app
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: color-app-ingress
+  namespace: color-app
+  labels:
+    app: color-app
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /yellow
+            pathType: Prefix
+            backend:
+              service:
+                name: yellow-service
+                port:
+                  number: 80
+          - path: /green
+            pathType: Prefix
+            backend:
+              service:
+                name: green-service
+                port:
+                  number: 80
+          - path: /red
+            pathType: Prefix
+            backend:
+              service:
+                name: red-service
+                port:
+                  number: 80

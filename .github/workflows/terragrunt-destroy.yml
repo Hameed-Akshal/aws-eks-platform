@@ -1,0 +1,53 @@
+name: "Terragrunt Destroy"
+
+# Manual-only teardown. There is NO push/commit-message trigger for destroy.
+# Pick the environment and type "destroy" to confirm.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to destroy'
+        required: true
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+      confirm:
+        description: 'Type "destroy" to confirm'
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TG_VERSION: "0.67.16"
+  TOFU_VERSION: "1.8.8"
+
+jobs:
+  destroy:
+    name: Destroy ${{ inputs.environment }}
+    if: ${{ inputs.confirm == 'destroy' }}
+    # Private EKS endpoints require VPC-connected runners.
+    runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    # Reuse the same approval gate as applies for that environment.
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DESTROY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Terragrunt
+      - name: Terragrunt run-all destroy
+          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tg_version: ${{ env.TG_VERSION }}
+          tg_dir: terraform/live/${{ inputs.environment }}
+          tg_command: "run-all destroy --terragrunt-non-interactive"

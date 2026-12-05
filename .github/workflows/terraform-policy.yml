@@ -1,0 +1,88 @@
+name: "Terraform plan policy"
+
+on:
+  pull_request:
+    paths:
+      - 'terraform/**'
+      - 'policy/**'
+      - '.github/workflows/terraform-policy.yml'
+  workflow_dispatch: {}
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: terraform-policy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TG_VERSION: "0.67.16"
+  TOFU_VERSION: "1.8.8"
+  CONFTEST_VERSION: "0.56.0"
+
+jobs:
+  plan-policy:
+    name: Policy (${{ matrix.environment }})
+    runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, stage, prod]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-TerraformPolicy
+
+      - name: Install Terragrunt and OpenTofu
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL "https://github.com/gruntwork-io/terragrunt/releases/download/v${TG_VERSION}/terragrunt_linux_amd64" -o "$RUNNER_TEMP/bin/terragrunt"
+          chmod +x "$RUNNER_TEMP/bin/terragrunt"
+          curl -fsSL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.zip" -o "$RUNNER_TEMP/tofu.zip"
+          unzip -o "$RUNNER_TEMP/tofu.zip" tofu -d "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Install Conftest
+        shell: bash
+        run: |
+          curl -fsSL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" | tar -xz -C "$RUNNER_TEMP/bin"
+          chmod +x "$RUNNER_TEMP/bin/conftest"
+          conftest --version
+
+      - name: Generate machine-readable plans
+        shell: bash
+        env:
+          PLAN_DIR: ${{ runner.temp }}/terraform-plans/${{ matrix.environment }}
+        run: |
+          mkdir -p "$PLAN_DIR"
+          terragrunt run-all plan \
+            --terragrunt-non-interactive \
+            --out-dir "$PLAN_DIR" \
+            --terragrunt-working-dir "terraform/live/${{ matrix.environment }}"
+
+          found=0
+          while IFS= read -r plan; do
+            found=1
+            json="${plan%.tfplan}.json"
+            tofu show -json "$plan" > "$json"
+            conftest test "$json" --policy policy
+          done < <(find "$PLAN_DIR" -type f -name '*.tfplan')
+
+          test "$found" = 1
+
+      - name: Upload plan JSON artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: terraform-plan-${{ matrix.environment }}
+          path: ${{ runner.temp }}/terraform-plans/${{ matrix.environment }}/**/*.json
+          if-no-files-found: error

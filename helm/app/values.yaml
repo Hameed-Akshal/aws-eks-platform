@@ -1,0 +1,77 @@
+namespace: color-app
+
+# Image tag is retained for traceability and fallback. Production deployment
+# workflows resolve and pass per-color immutable digests.
+imageTag: ""
+
+green:
+  image:
+    repository: 462223589569.dkr.ecr.us-east-2.amazonaws.com/green
+    tag: ""
+    digest: ""
+red:
+  image:
+    repository: 462223589569.dkr.ecr.us-east-2.amazonaws.com/red
+    tag: ""
+    digest: ""
+yellow:
+  image:
+    repository: 462223589569.dkr.ecr.us-east-2.amazonaws.com/yellow
+    tag: ""
+    digest: ""
+
+replicaCount: 2
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 100Mi
+
+# Non-root hardening (matches nginx-unprivileged on 8080).
+containerPort: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  # Hostname for the app. Leave "" for path-only routing (no host match).
+  host: ""
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  tls:
+    enabled: false
+    secretName: ""
+
+# ServiceMonitor for Prometheus Operator (kube-prometheus-stack). Requires the app
+# to expose metrics; default off. The real traffic metrics come from ingress-nginx.
+serviceMonitor:
+  enabled: false
+  path: /metrics
+  interval: 30s
+  releaseLabel: kube-prometheus-stack
+
+# Horizontal Pod Autoscaler (needs metrics-server).
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+# PodDisruptionBudget — keep at least one replica during voluntary disruptions.
+pdb:
+  enabled: true
+  minAvailable: 1
+
+# Spread replicas across nodes/zones.
+topologySpread:
+  enabled: true
+
+# Default-deny NetworkPolicy + allow ingress-nginx and DNS.
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+
+# Pod Security Standards level enforced on the namespace (restricted|baseline|privileged).
+podSecurityStandard: restricted

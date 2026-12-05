@@ -1,0 +1,123 @@
+name: "Docker build & push"
+
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - '.github/workflows/docker.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'apps/**'
+      - '.github/workflows/docker.yml'
+
+permissions:
+  id-token: write # AWS OIDC
+  contents: read  # checkout
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        folder: [green, red, yellow]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_ECR_PUSH_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Docker
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349 # v3.7.1
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076 # v2.0.1
+
+      - name: Compute image ref
+        id: img
+        run: |
+          echo "image=${{ steps.login-ecr.outputs.registry }}/${{ matrix.folder }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build image (load locally for test)
+        uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+        with:
+          context: ./apps/${{ matrix.folder }}
+          load: true
+          tags: ${{ matrix.folder }}:ci
+          provenance: false
+
+      - name: Test image
+        run: |
+          docker run -d -p 8080:8080 --name ${{ matrix.folder }}_container ${{ matrix.folder }}:ci
+          for i in $(seq 1 10); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/${{ matrix.folder }}/index.html" || true)
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          docker logs ${{ matrix.folder }}_container || true
+          docker rm -f ${{ matrix.folder }}_container
+          if [ "$code" != "200" ]; then
+            echo "Health check failed: expected 200, got $code"
+            exit 1
+          fi
+
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        with:
+          image-ref: ${{ matrix.folder }}:ci
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          ignorefile: .trivyignore
+           exit-code: "1" # block fixable high/critical findings; unfixed remain excluded
+
+      # Push only on merge to main, with an immutable git-SHA tag (ECR repos are IMMUTABLE).
+      - name: Build & push image
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75 # v6.9.0
+        with:
+          context: ./apps/${{ matrix.folder }}
+          push: true
+          tags: |
+            ${{ steps.img.outputs.image }}:${{ github.sha }}
+          provenance: false
+
+      - name: Install Cosign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
+
+      - name: Sign image (keyless / OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          COSIGN_YES: "true"
+        run: |
+          cosign sign --yes "${{ steps.img.outputs.image }}@${{ steps.push.outputs.digest }}"
+
+      - name: Generate SBOM (Trivy, SPDX)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        with:
+          image-ref: ${{ steps.img.outputs.image }}@${{ steps.push.outputs.digest }}
+          format: spdx-json
+          output: sbom.spdx.json
+
+      - name: Attest SBOM (Cosign)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          COSIGN_YES: "true"
+        run: |
+          cosign attest --yes --type spdxjson --predicate sbom.spdx.json \
+            "${{ steps.img.outputs.image }}@${{ steps.push.outputs.digest }}"

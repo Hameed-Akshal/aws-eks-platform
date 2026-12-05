@@ -1,0 +1,112 @@
+name: "MSK connectivity verification"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to verify"
+        required: true
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: msk-verify-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TEST_TOPIC: msk-connectivity-${{ github.run_id }}
+  TEST_MESSAGE: msk-connectivity-${{ github.run_id }}
+
+jobs:
+  verify:
+    name: Verify MSK in ${{ inputs.environment }}
+    runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-MSKVerify
+
+      - name: Resolve fixed cluster
+        id: vars
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            dev) echo "cluster=dev-demo" >> "$GITHUB_OUTPUT" ;;
+            stage) echo "cluster=stage-demo" >> "$GITHUB_OUTPUT" ;;
+            prod) echo "cluster=prod-demo" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported environment" >&2; exit 1 ;;
+          esac
+
+      - name: Resolve MSK cluster and SCRAM secret
+        id: msk
+        shell: bash
+        run: |
+          cluster="${{ steps.vars.outputs.cluster }}-msk"
+          arn="$(aws kafka list-clusters-v2 --region "$AWS_REGION" --query "ClusterInfoList[?ClusterName=='$cluster' && State=='ACTIVE'].ClusterArn | [0]" --output text)"
+          test -n "$arn" && test "$arn" != "None"
+          brokers="$(aws kafka get-bootstrap-brokers --cluster-arn "$arn" --region "$AWS_REGION" --query 'BootstrapBrokerStringSaslScram' --output text)"
+          test -n "$brokers" && test "$brokers" != "None"
+          secret_arn="$(aws secretsmanager list-secrets --region "$AWS_REGION" --query "SecretList[?Name=='AmazonMSK_${cluster}-scram'].ARN | [0]" --output text)"
+          test -n "$secret_arn" && test "$secret_arn" != "None"
+          secret="$(aws secretsmanager get-secret-value --secret-id "$secret_arn" --region "$AWS_REGION" --query SecretString --output text)"
+          username="$(jq -r '.username' <<< "$secret")"
+          password="$(jq -r '.password' <<< "$secret")"
+          test -n "$username" && test -n "$password"
+          echo "brokers=$brokers" >> "$GITHUB_OUTPUT"
+          echo "username=$username" >> "$GITHUB_OUTPUT"
+          echo "password=$password" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Kafka CLI tooling
+        run: |
+          command -v kafka-topics.sh
+          command -v kafka-console-producer.sh
+          command -v kafka-console-consumer.sh
+
+      - name: Create temporary Kafka client configuration
+        shell: bash
+        env:
+          KAFKA_USERNAME: ${{ steps.msk.outputs.username }}
+          KAFKA_PASSWORD: ${{ steps.msk.outputs.password }}
+        run: |
+          umask 077
+          cat > /tmp/msk-client.properties <<EOF
+          security.protocol=SASL_SSL
+          sasl.mechanism=SCRAM-SHA-512
+          sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="${KAFKA_USERNAME}" password="${KAFKA_PASSWORD}";
+          EOF
+
+      - name: Produce and consume test message
+        env:
+          BROKERS: ${{ steps.msk.outputs.brokers }}
+        run: |
+          kafka-topics.sh --bootstrap-server "$BROKERS" --command-config /tmp/msk-client.properties \
+            --create --if-not-exists --topic "$TEST_TOPIC" --partitions 1 --replication-factor 2
+          kafka-console-producer.sh --bootstrap-server "$BROKERS" --producer.config /tmp/msk-client.properties \
+            --topic "$TEST_TOPIC" <<< "$TEST_MESSAGE"
+          received="$(timeout 30 kafka-console-consumer.sh --bootstrap-server "$BROKERS" \
+            --consumer.config /tmp/msk-client.properties --topic "$TEST_TOPIC" --from-beginning --max-messages 1)"
+          test "$received" = "$TEST_MESSAGE"
+
+      - name: Cleanup test topic and credentials
+        if: always()
+        env:
+          BROKERS: ${{ steps.msk.outputs.brokers }}
+        run: |
+          kafka-topics.sh --bootstrap-server "$BROKERS" --command-config /tmp/msk-client.properties \
+            --delete --topic "$TEST_TOPIC" || true
+          rm -f /tmp/msk-client.properties

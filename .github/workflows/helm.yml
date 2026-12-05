@@ -1,0 +1,122 @@
+name: "Helm deploy (color-app)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+      image_tag:
+        description: "Image tag to deploy (40-character Git SHA)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: helm-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+
+jobs:
+  deploy:
+    # Private EKS API requires a VPC-connected runner.
+    runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - name: Git checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Helm
+
+      - name: Setup Helm
+        uses: azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814 # v4.2.0
+        with:
+          version: v3.16.2
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
+
+      - name: Verify image signature and SBOM
+        env:
+          ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          GITHUB_REPOSITORY_NAME: ${{ github.repository }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "image_tag must be a 40-character lowercase Git SHA" >&2
+            exit 1
+          fi
+
+          for color in green red yellow; do
+            image="$ECR_REGISTRY/$color:$IMAGE_TAG"
+            cosign verify "$image" \
+              --certificate-identity-regexp "https://github.com/$GITHUB_REPOSITORY_NAME/.github/workflows/docker.yml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            cosign verify-attestation "$image" \
+              --type spdxjson \
+              --certificate-identity-regexp "https://github.com/$GITHUB_REPOSITORY_NAME/.github/workflows/docker.yml@refs/heads/main" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          done
+
+      - name: Resolve verified image digests
+        id: images
+        env:
+          ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          for color in green red yellow; do
+            digest="$(aws ecr describe-images --repository-name "$color" --image-ids imageTag="$IMAGE_TAG" --region "$AWS_REGION" --query 'imageDetails[0].imageDigest' --output text)"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Missing or invalid digest for $color:$IMAGE_TAG" >&2
+              exit 1
+            fi
+            echo "${color}_digest=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Resolve and validate inputs
+        id: vars
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            dev) cluster="dev-demo" ;;
+            stage) cluster="stage-demo" ;;
+            prod) cluster="prod-demo" ;;
+            *) echo "Unsupported environment" >&2; exit 1 ;;
+          esac
+
+          tag="${{ inputs.image_tag }}"
+          if [[ ! "$tag" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "image_tag must be a 40-character lowercase Git SHA" >&2
+            exit 1
+          fi
+
+          echo "cluster=$cluster" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name "${{ steps.vars.outputs.cluster }}" --region "$AWS_REGION"
+
+      - name: Helm upgrade --install
+        run: |
+          helm upgrade --install color-app helm/app \
+            --namespace color-app --create-namespace \
+            --set imageTag="${{ steps.vars.outputs.tag }}" \
+            --set green.image.digest="${{ steps.images.outputs.green_digest }}" \
+            --set red.image.digest="${{ steps.images.outputs.red_digest }}" \
+            --set yellow.image.digest="${{ steps.images.outputs.yellow_digest }}" \
+            --wait --atomic --timeout 5m

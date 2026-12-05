@@ -1,0 +1,90 @@
+name: "Deploy Kyverno image policy"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        required: true
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: policy-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+
+jobs:
+  deploy:
+    # Private EKS API requires a VPC-connected runner.
+    runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-KyvernoPolicy
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f # v4.0.0
+        with:
+          version: v1.31.1
+
+      - name: Resolve fixed cluster
+        id: vars
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            dev) echo "cluster=dev-demo" >> "$GITHUB_OUTPUT" ;;
+            stage) echo "cluster=stage-demo" >> "$GITHUB_OUTPUT" ;;
+            prod) echo "cluster=prod-demo" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported environment" >&2; exit 1 ;;
+          esac
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name "${{ steps.vars.outputs.cluster }}" --region "$AWS_REGION"
+
+      - name: Verify Kyverno is installed
+        run: kubectl get crd clusterpolicies.kyverno.io
+
+      - name: Render policy identity
+        shell: bash
+        env:
+          GITHUB_REPOSITORY_NAME: ${{ github.repository }}
+        run: |
+          test -n "$AWS_ACCOUNT_ID"
+          test -n "$AWS_REGION"
+          sed \
+            -e "s|__AWS_ACCOUNT_ID__|$AWS_ACCOUNT_ID|g" \
+            -e "s|__AWS_REGION__|$AWS_REGION|g" \
+            -e "s|__GITHUB_REPOSITORY__|$GITHUB_REPOSITORY_NAME|g" \
+            kubernetes/policies/verify-images.yaml > /tmp/verify-images.yaml
+
+      - name: Apply enforced image verification policy
+        run: |
+          kubectl apply -f kubernetes/policies/baseline-policies.yaml
+          kubectl apply -f /tmp/verify-images.yaml
+
+      - name: Confirm policy enforcement
+        shell: bash
+        run: |
+          test "$(kubectl get clusterpolicy disallow-latest-tag -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"
+          test "$(kubectl get clusterpolicy require-resource-limits -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"
+          test "$(kubectl get clusterpolicy require-probes -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"
+          test "$(kubectl get clusterpolicy require-run-as-nonroot -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"
+          test "$(kubectl get clusterpolicy verify-color-app-images -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"

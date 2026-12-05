@@ -1,0 +1,111 @@
+name: "Runtime verification"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to verify"
+        required: true
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+      verify_msk:
+        description: "Verify MSK secret/cluster metadata if enabled"
+        required: true
+        default: false
+        type: boolean
+      verify_velero:
+        description: "Verify Velero availability if enabled"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: runtime-verify-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+
+jobs:
+  verify:
+    name: Verify ${{ inputs.environment }}
+    runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-RuntimeVerify
+
+      - name: Setup Helm
+        uses: azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814 # v4.2.0
+        with:
+          version: v3.16.2
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f # v4.0.0
+        with:
+          version: v1.31.1
+
+      - name: Resolve fixed cluster
+        id: vars
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            dev) echo "cluster=dev-demo" >> "$GITHUB_OUTPUT" ;;
+            stage) echo "cluster=stage-demo" >> "$GITHUB_OUTPUT" ;;
+            prod) echo "cluster=prod-demo" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported environment" >&2; exit 1 ;;
+          esac
+
+      - name: Verify AWS identity and cluster endpoint
+        run: |
+          aws sts get-caller-identity
+          aws eks describe-cluster --name "${{ steps.vars.outputs.cluster }}" --region "$AWS_REGION" \
+            --query 'cluster.{name:name,status:status,endpointPublicAccess:resourcesVpcConfig.endpointPublicAccess,endpointPrivateAccess:resourcesVpcConfig.endpointPrivateAccess}' \
+            --output table
+
+      - name: Update kubeconfig and verify nodes
+        run: |
+          aws eks update-kubeconfig --name "${{ steps.vars.outputs.cluster }}" --region "$AWS_REGION"
+          kubectl get nodes -o wide
+          kubectl auth can-i get pods --namespace color-app
+
+      - name: Verify Helm ownership and application health
+        run: |
+          helm status color-app --namespace color-app
+          kubectl -n color-app get deploy,svc,ingress
+          kubectl -n color-app rollout status deploy/green-app --timeout=120s
+          kubectl -n color-app rollout status deploy/red-app --timeout=120s
+          kubectl -n color-app rollout status deploy/yellow-app --timeout=120s
+
+      - name: Verify Kyverno policy enforcement
+        run: |
+          kubectl get crd clusterpolicies.kyverno.io
+          for policy in disallow-latest-tag require-resource-limits require-probes require-run-as-nonroot verify-color-app-images; do
+            test "$(kubectl get clusterpolicy "$policy" -o jsonpath='{.spec.validationFailureAction}')" = "Enforce"
+          done
+
+      - name: Verify MSK metadata when requested
+        if: ${{ inputs.verify_msk }}
+        run: |
+          aws kafka list-clusters-v2 --region "$AWS_REGION" --query "ClusterInfoList[?ClusterName=='${{ steps.vars.outputs.cluster }}-msk'].{name:ClusterName,state:State,arn:ClusterArn}" --output table
+          aws secretsmanager list-secrets --region "$AWS_REGION" --query "SecretList[?starts_with(Name, 'AmazonMSK_${{ steps.vars.outputs.cluster }}-msk-scram')].{name:Name,arn:ARN}" --output table
+
+      - name: Verify Velero availability when requested
+        if: ${{ inputs.verify_velero }}
+        run: |
+          kubectl -n velero get deploy,pods
+          kubectl -n velero get backupstoragelocations.velero.io

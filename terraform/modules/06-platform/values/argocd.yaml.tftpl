@@ -1,0 +1,29 @@
+global:
+  domain: ${argocd_domain}
+repoServer:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+server:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  config:
+    url: "https://${argocd_domain}"
+  # TLS is terminated at the ingress/NLB; argocd-server runs behind it.
+  extraArgs:
+    - --insecure
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    annotations:
+      nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+      nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+%{ if acm_certificate_arn != "" ~}
+      service.beta.kubernetes.io/aws-load-balancer-ssl-cert: "${acm_certificate_arn}"
+%{ endif ~}
+    hosts:
+      - ${argocd_domain}
+    tls: true

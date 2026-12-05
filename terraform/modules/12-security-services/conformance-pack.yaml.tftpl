@@ -1,0 +1,32 @@
+Parameters:
+  AccountId:
+    Default: "${account_id}"
+Resources:
+  EKSSecretsEncryption:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: eks-secrets-encryption-enabled
+      Source:
+        Owner: AWS
+        SourceIdentifier: EKS_SECRETS_ENCRYPTED
+  EKSPrivateEndpoint:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: eks-private-endpoint-enabled
+      Source:
+        Owner: AWS
+        SourceIdentifier: EKS_ENDPOINT_NO_PUBLIC_ACCESS
+  VPCFlowLogs:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: vpc-flow-logs-enabled
+      Source:
+        Owner: AWS
+        SourceIdentifier: VPC_FLOW_LOGS_ENABLED
+  ECRImmutableTags:
+    Type: AWS::Config::ConfigRule
+    Properties:
+      ConfigRuleName: ecr-immutable-tags
+      Source:
+        Owner: AWS
+        SourceIdentifier: ECR_PRIVATE_IMAGE_SCANNING_ENABLED

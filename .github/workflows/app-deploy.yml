@@ -1,0 +1,74 @@
+name: "App deploy (dev auto)"
+
+# Runs after "Docker build & push" succeeds on main, deploying the freshly
+# built image to the dev cluster. Stage/prod remain manual via helm.yml dispatch.
+on:
+  workflow_run:
+    workflows: ["Docker build & push"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: app-deploy-dev
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  CLUSTER_NAME: dev-demo
+
+jobs:
+  deploy-dev:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # The cluster API is private-only; use a VPC-connected runner.
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEV_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-AppDeploy
+
+      - uses: azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814 # v4.2.0
+        with:
+          version: v3.16.2
+
+      - uses: sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da # v3.7.0
+
+      - name: Resolve and verify image digests
+        id: images
+        env:
+          ECR_REGISTRY: ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ secrets.AWS_REGION }}.amazonaws.com
+          IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+          GITHUB_REPOSITORY_NAME: ${{ github.repository }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[0-9a-f]{40}$ ]]; then exit 1; fi
+          for color in green red yellow; do
+            image="$ECR_REGISTRY/$color:$IMAGE_TAG"
+            cosign verify "$image" --certificate-identity-regexp "https://github.com/$GITHUB_REPOSITORY_NAME/.github/workflows/docker.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            cosign verify-attestation "$image" --type spdxjson --certificate-identity-regexp "https://github.com/$GITHUB_REPOSITORY_NAME/.github/workflows/docker.yml@refs/heads/main" --certificate-oidc-issuer https://token.actions.githubusercontent.com
+            digest="$(aws ecr describe-images --repository-name "$color" --image-ids imageTag="$IMAGE_TAG" --region "$AWS_REGION" --query 'imageDetails[0].imageDigest' --output text)"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then exit 1; fi
+            echo "${color}_digest=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name "$CLUSTER_NAME" --region "$AWS_REGION"
+
+      - name: Helm upgrade --install (dev)
+        run: |
+          helm upgrade --install color-app helm/app \
+            --namespace color-app --create-namespace \
+            --set imageTag="${{ github.event.workflow_run.head_sha }}" \
+            --set green.image.digest="${{ steps.images.outputs.green_digest }}" \
+            --set red.image.digest="${{ steps.images.outputs.red_digest }}" \
+            --set yellow.image.digest="${{ steps.images.outputs.yellow_digest }}" \
+            --wait --atomic --timeout 5m

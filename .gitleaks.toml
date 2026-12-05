@@ -1,0 +1,21 @@
+[extend]
+useDefault = true
+
+# Keep this allowlist limited to deliberately fake example values. Real
+# credentials, state files, local server state, and generated artifacts must
+# remain findings and must be removed/rotated rather than allowlisted.
+[[allowlists]]
+description = "Synthetic example credentials in documentation templates"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)\.checkov-exceptions\.md$''',
+  '''(^|/)\.tfsec-exclusions\.md$''',
+]
+regexes = [
+  '''example-only''',
+  '''ExampleOnly''',
+  '''123456789012''',
+  '''00000000-0000-0000-0000-000000000000''',
+  '''ghp_example_only_never_use_this_token''',
+  '''ico-example-only-api-key''',
+]

@@ -1,0 +1,108 @@
+name: "Velero backup and restore verification"
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to verify"
+        required: true
+        type: choice
+        options:
+          - stage
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: backup-restore-${{ inputs.environment }}
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TEST_NAMESPACE: velero-restore-verification
+  BACKUP_NAME: velero-restore-${{ github.run_id }}
+
+jobs:
+  verify:
+    name: Verify Velero in ${{ inputs.environment }}
+    runs-on: [self-hosted, linux, eks-private]
+    environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-VeleroVerify
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f # v4.0.0
+        with:
+          version: v1.31.1
+
+      - name: Install Velero CLI
+        shell: bash
+        run: |
+          version="v1.15.2"
+          curl -fsSL "https://github.com/vmware-tanzu/velero/releases/download/${version}/velero-${version}-linux-amd64.tar.gz" | tar -xz
+          sudo mv "velero-${version}-linux-amd64/velero" /usr/local/bin/velero
+          velero version --client-only
+
+      - name: Resolve fixed cluster
+        id: vars
+        shell: bash
+        run: |
+          case "${{ inputs.environment }}" in
+            stage) echo "cluster=stage-demo" >> "$GITHUB_OUTPUT" ;;
+            prod) echo "cluster=prod-demo" >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported environment" >&2; exit 1 ;;
+          esac
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name "${{ steps.vars.outputs.cluster }}" --region "$AWS_REGION"
+
+      - name: Verify Velero control plane
+        run: |
+          kubectl -n velero get deploy velero
+          kubectl -n velero get backupstoragelocations.velero.io
+          velero backup-location get
+
+      - name: Create temporary test workload
+        shell: bash
+        run: |
+          kubectl create namespace "$TEST_NAMESPACE"
+          kubectl -n "$TEST_NAMESPACE" create configmap restore-check --from-literal=marker="${BACKUP_NAME}"
+          kubectl -n "$TEST_NAMESPACE" create deployment restore-check --image=nginx:1.27.3
+          kubectl -n "$TEST_NAMESPACE" rollout status deployment/restore-check --timeout=120s
+
+      - name: Create Velero backup
+        run: |
+          velero backup create "$BACKUP_NAME" --include-namespaces "$TEST_NAMESPACE" --wait
+          velero backup describe "$BACKUP_NAME" --details
+          test "$(velero backup get "$BACKUP_NAME" -o jsonpath='{.status.phase}')" = "Completed"
+
+      - name: Delete test namespace
+        run: kubectl delete namespace "$TEST_NAMESPACE" --wait
+
+      - name: Restore Velero backup
+        run: |
+          velero restore create "${BACKUP_NAME}-restore" --from-backup "$BACKUP_NAME" --wait
+          velero restore describe "${BACKUP_NAME}-restore" --details
+          test "$(velero restore get "${BACKUP_NAME}-restore" -o jsonpath='{.status.phase}')" = "Completed"
+
+      - name: Verify restored workload and data
+        run: |
+          kubectl -n "$TEST_NAMESPACE" rollout status deployment/restore-check --timeout=120s
+          test "$(kubectl -n "$TEST_NAMESPACE" get configmap restore-check -o jsonpath='{.data.marker}')" = "$BACKUP_NAME"
+
+      - name: Cleanup backup resources
+        if: always()
+        run: |
+          velero restore delete "${BACKUP_NAME}-restore" --confirm --wait || true
+          velero backup delete "$BACKUP_NAME" --confirm --wait || true
+          kubectl delete namespace "$TEST_NAMESPACE" --ignore-not-found --wait=false || true

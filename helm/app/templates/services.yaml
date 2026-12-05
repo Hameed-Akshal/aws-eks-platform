@@ -1,0 +1,18 @@
+{{- range $color := list "green" "red" "yellow" }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $color }}-service
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $color }}-app
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $color }}-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: {{ $.Values.containerPort }}
+{{- end }}

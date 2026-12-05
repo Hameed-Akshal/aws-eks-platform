@@ -1,0 +1,8 @@
+# Trivy exception file for temporary, approved vulnerability exceptions.
+#
+# Keep this file empty unless an exception is approved. Every entry must include
+# an owner, reason, ticket, and expiration date in the same commit, for example:
+# CVE-2025-0000 # owner=platform; expires=2026-06-30; ticket=SEC-123; reason=vendor fix pending
+#
+# Expired exceptions must be removed. Do not ignore an entire severity class or
+# use this file to bypass a fixable critical vulnerability without approval.

@@ -1,0 +1,39 @@
+# Kyverno policy: require color-app images to be Cosign-signed by the docker.yml
+# workflow (keyless / Fulcio-Rekor). Requires Kyverno installed (enable_kyverno).
+#
+# The policy-deploy workflow renders __AWS_ACCOUNT_ID__, __AWS_REGION__, and
+# __GITHUB_REPOSITORY__ before applying this policy.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-color-app-images
+spec:
+  validationFailureAction: Enforce
+  background: false
+  failurePolicy: Fail
+  webhookTimeoutSeconds: 30
+  rules:
+    - name: verify-ecr-cosign-signature
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaces:
+                - color-app
+      verifyImages:
+        - imageReferences:
+            - "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/green:*"
+            - "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/red:*"
+            - "__AWS_ACCOUNT_ID__.dkr.ecr.__AWS_REGION__.amazonaws.com/yellow:*"
+          mutateDigest: true
+          verifyDigest: true
+          required: true
+          attestors:
+            - count: 1
+              entries:
+                - keyless:
+                    subject: "https://github.com/__GITHUB_REPOSITORY__/.github/workflows/docker.yml@refs/heads/main"
+                    issuer: "https://token.actions.githubusercontent.com"
+                    rekor:
+                      url: https://rekor.sigstore.dev

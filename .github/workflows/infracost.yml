@@ -1,0 +1,51 @@
+name: "Infracost"
+
+on:
+  pull_request:
+    paths:
+      - 'terraform/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  infracost:
+    name: Cost estimate
+    runs-on: ubuntu-latest
+    env:
+      INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
+    steps:
+      - name: Skip if no API key
+        id: guard
+        run: |
+          if [ -z "$INFRACOST_API_KEY" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "INFRACOST_API_KEY not set — skipping."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        if: steps.guard.outputs.enabled == 'true'
+
+      - name: Setup Infracost
+        if: steps.guard.outputs.enabled == 'true'
+        uses: infracost/actions/setup@d5dd739fb5eae81f31bf09fea5c290186a91964a # v3.0.0
+        with:
+          api-key: ${{ secrets.INFRACOST_API_KEY }}
+
+      - name: Infracost breakdown (prod HCL)
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          infracost breakdown --path=terraform/modules \
+            --format=json --out-file=/tmp/infracost.json || true
+
+      - name: Post PR comment
+        if: steps.guard.outputs.enabled == 'true'
+        run: |
+          infracost comment github --path=/tmp/infracost.json \
+            --repo=$GITHUB_REPOSITORY \
+            --pull-request=${{ github.event.pull_request.number }} \
+            --github-token=${{ secrets.GITHUB_TOKEN }} \
+            --behavior=update || true

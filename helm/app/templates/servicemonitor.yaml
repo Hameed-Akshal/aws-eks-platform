@@ -1,0 +1,26 @@
+{{- if .Values.serviceMonitor.enabled }}
+{{- range $color := list "green" "red" "yellow" }}
+---
+# NOTE: the stock nginx image serves static content and exposes no /metrics.
+# Enable this only if you add a metrics endpoint/exporter to the app.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $color }}-app
+  namespace: {{ $.Values.namespace }}
+  labels:
+    app: {{ $color }}-app
+    release: {{ $.Values.serviceMonitor.releaseLabel }}
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ $.Values.namespace }}
+  selector:
+    matchLabels:
+      app: {{ $color }}-app
+  endpoints:
+    - port: http
+      path: {{ $.Values.serviceMonitor.path }}
+      interval: {{ $.Values.serviceMonitor.interval }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,54 @@
+name: "Terragrunt Plan"
+
+# Runs on every PR that touches infra. Produces a run-all plan per environment
+# and posts it back to the PR. No apply happens here.
+on:
+  pull_request:
+    paths:
+      - 'terraform/**'
+      - '.github/workflows/terragrunt-plan.yml'
+
+permissions:
+  id-token: write      # AWS OIDC
+  contents: read       # checkout
+  pull-requests: write # plan comment
+
+concurrency:
+  group: terragrunt-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: ${{ secrets.AWS_REGION }}
+  TG_VERSION: "0.67.16"
+  TOFU_VERSION: "1.8.8"
+
+jobs:
+  plan:
+    name: Plan (${{ matrix.environment }})
+    # Private EKS endpoints require VPC-connected runners.
+    runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, stage, prod]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502 # v4.0.2
+        with:
+          role-to-assume: ${{ secrets.AWS_PLAN_ROLE }}
+          aws-region: ${{ secrets.AWS_REGION }}
+          role-session-name: GitHub-OIDC-Terragrunt
+
+      - name: Terragrunt run-all plan
+        uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tofu_version: ${{ env.TOFU_VERSION }}
+          tg_version: ${{ env.TG_VERSION }}
+          tg_dir: terraform/live/${{ matrix.environment }}
+          tg_command: "run-all plan --terragrunt-non-interactive"
+          tg_comment: "1"

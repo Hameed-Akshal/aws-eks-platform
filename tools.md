@@ -1,0 +1,277 @@
+# Tools & Add-ons
+
+Every tool/add-on used in this platform, grouped by area. "Toggle" = the `env.hcl`
+variable that enables it (optional add-ons default off).
+
+---
+
+## IaC & delivery
+
+### OpenTofu
+Open-source Terraform fork that executes the HCL in `terraform/modules/`. Plans and applies
+all AWS + Kubernetes resources. Chosen over Terraform for its open licence and native support
+in the Terragrunt GitHub Action.
+
+### Terragrunt
+Thin wrapper around OpenTofu that keeps the config DRY. It generates the S3 backend and AWS
+provider, manages one state file per unit, and wires inter-module ordering with `dependency`
+blocks (`run-all`). All environments (dev/stage/prod) reuse the same modules.
+
+### GitHub Actions
+CI/CD engine. Authenticates to AWS via OIDC (no static keys), runs `terragrunt plan` on PRs
+and gated `apply` on merge, builds/signs images, and deploys the app. Environment protection
+rules enforce manual approval for stage/prod.
+
+### ArgoCD
+GitOps continuous delivery controller. Watches Git and reconciles Kubernetes manifests/Helm
+charts into the cluster. Exposed through ingress-nginx; Helm is the live application owner.
+
+### Cosign (Sigstore)
+Signs container images keylessly during CI using the GitHub OIDC identity (Fulcio + Rekor).
+No long-lived keys. Combined with the Kyverno `verifyImages` policy to ensure only
+CI-built, signed images run in the cluster.
+
+---
+
+## AWS platform
+
+### Amazon VPC
+The network foundation: two private + two public subnets across two AZs, with internet and
+NAT gateways. NAT is single (cost) or one-per-AZ (HA) via `single_nat_gateway`. Subnets carry
+the Kubernetes/Karpenter discovery tags.
+
+VPC flow logs are enabled to a KMS-encrypted CloudWatch log group with 365-day retention.
+The default VPC security group is explicitly deny-all; platform resources use dedicated groups.
+Public subnet public-IP assignment is intentional for the NLB/NAT edge only; private subnets are
+used for EKS nodes, workloads, and MSK brokers.
+
+Loki and Tempo S3 storage uses customer-managed KMS keys and S3 bucket keys. Velero remains
+SSE-S3 by default until an environment-specific backup KMS key is configured.
+Stage and production enable S3 access logging to a protected access-log bucket. Cross-region
+replication and event notifications are intentionally deferred until an approved DR/consumer
+design exists; the time-bounded Checkov deferrals are documented in `.checkov-exceptions.md`.
+MSK SCRAM rotation is similarly deferred until a tested rotation Lambda/service is approved.
+MSK observability includes under-replicated partition and offline partition alerts plus a Grafana
+dashboard. Consumer-lag and topic-specific thresholds remain pending application topic/group definitions.
+
+### Amazon EKS
+Managed Kubernetes control plane (v1.35). Private-only API endpoint, control-plane audit
+logging, OIDC provider for IRSA, and EKS Pod Identity for workload IAM. Cluster-facing CI
+jobs require VPC-connected self-hosted runners.
+
+GuardDuty, Security Hub, and AWS Config are account-level controls. The optional
+`12-security-services` module is disabled by default to avoid conflicts with centrally managed
+security services. For this repository, the configured owner is `admin`.
+
+### EKS Managed Node Group
+The baseline worker pool (ON_DEMAND, min size ≥ 1) that always runs system/critical pods.
+Karpenter or Cluster Autoscaler then scales additional capacity on top of it.
+
+### Amazon ECR
+Private container registry for the green/red/yellow images. Repositories are IMMUTABLE with
+scan-on-push, AES256 encryption, and a lifecycle policy that prunes old/untagged images.
+
+### Amazon MSK
+Optional private Apache Kafka cluster deployed into the environment's private subnets. The
+module uses TLS client encryption with SASL/SCRAM authentication, KMS encryption at rest,
+CloudWatch broker logs, and Prometheus broker exporters. Enable it with `enable_msk` in the
+environment configuration. SCRAM credentials must be supplied through
+`MSK_SCRAM_USERNAME` and `MSK_SCRAM_PASSWORD`; they must never be committed to HCL, tfvars,
+or client configuration files.
+
+Velero, Loki, and Tempo storage is S3-backed. Stage and production enable bucket versioning
+and disable forced deletion of non-empty buckets; validate restore procedures before changing
+retention or destroy behavior.
+
+Grafana and Prometheus are not publicly exposed by default. Enable monitoring ingress only after
+an approved SSO or network-source restriction is configured.
+
+### Core EKS add-ons
+`vpc-cni` (pod networking), `coredns` (cluster DNS), `kube-proxy` (service routing),
+`aws-ebs-csi-driver` (block storage), `eks-pod-identity-agent` (workload IAM), and
+`amazon-cloudwatch-observability` (metrics/logs to CloudWatch). Managed as EKS add-ons.
+
+---
+
+## Autoscaling
+
+### Karpenter
+Just-in-time node autoscaler that provisions right-sized EC2 instances directly from pending
+pods (no node groups/ASGs). Uses an EC2NodeClass (AL2023) + NodePool, discovers subnets/SGs by
+tag, and consolidates underutilized nodes. Default `autoscaler` choice.
+
+### Cluster Autoscaler
+Alternative node autoscaler that scales the managed node group's ASG up/down based on pending
+pods. Selected by setting `autoscaler = "cluster-autoscaler"`. Exactly one autoscaler runs per
+environment.
+
+### metrics-server
+Aggregates CPU/memory usage from kubelets and serves the Kubernetes Metrics API. Required by
+HPAs and the Cluster Autoscaler. Installed as part of the platform.
+
+### KEDA
+Event-driven autoscaler. Scales workloads (including to/from zero) based on external signals
+like SQS depth, Kafka lag, cron, or Prometheus queries — complementing node-level autoscaling.
+**Toggle:** `enable_keda`.
+
+### Vertical Pod Autoscaler (VPA)
+Recommends (and optionally applies) right-sized CPU/memory requests/limits for workloads,
+reducing over/under-provisioning. **Toggle:** `enable_vpa`.
+
+---
+
+## Ingress, DNS & certificates
+
+### ingress-nginx
+The L7 ingress controller, fronted by an AWS NLB with TLS terminated via an ACM certificate.
+Routes HTTP(S) to the color app, ArgoCD, and (optionally) Grafana/Prometheus.
+
+### AWS Load Balancer Controller
+Manages AWS ALBs/NLBs from Kubernetes Ingress/Service objects. Wired to the provisioned VPC
+(`vpc_id`). Optional — the default ingress path uses ingress-nginx. **Toggle:**
+`enable_aws_load_balancer_controller`.
+
+### ExternalDNS
+Automatically creates/updates Route53 DNS records from Ingress/Service hosts. Its IAM is
+scoped to the hosted-zone ARN resolved at apply time. **Toggle:** `enable_external_dns`
+(+ `external_dns_zone_name`).
+
+### cert-manager
+Automates issuance and renewal of TLS certificates (e.g. Let's Encrypt/ACME) as Kubernetes
+Secrets, for use by ingresses. **Toggle:** `enable_cert_manager`.
+
+---
+
+## Observability
+
+### kube-prometheus-stack
+Bundles Prometheus (metrics + alert rules), Grafana (dashboards), and Alertmanager
+(notification routing), plus node-exporter and kube-state-metrics. Ships a rich set of default
+Kubernetes dashboards. **Toggle:** `enable_kube_prometheus_stack`.
+
+### Grafana
+Visualization layer (part of kube-prometheus-stack). Pre-wired with Prometheus, and with Loki
++ Tempo data sources and custom log/trace dashboards when the observability stack is enabled.
+Optionally exposed via ingress.
+
+### Alertmanager
+Routes and de-duplicates Prometheus alerts to receivers. Configured here with Slack and/or
+PagerDuty routes (secrets injected via env vars). **Toggle:** `enable_alertmanager_routing`.
+
+### Prometheus alert rules (baseline)
+A curated set of `PrometheusRule`s covering node CPU/memory saturation, pod crash-looping,
+PVC near-full (warning/critical), node NotReady, and cert-manager certificate expiry. Gives
+Alertmanager something meaningful to route. **Toggle:** `enable_custom_alert_rules`.
+
+### Grafana admin & SSO
+The Grafana admin password is injected from an env var (`GRAFANA_ADMIN_PASSWORD`) into the
+chart-managed Secret — never committed. Optional OIDC/OAuth single sign-on
+(`generic_oauth`) is configured from env/IdP values. **Toggle:** `enable_grafana_sso`.
+
+### Grafana Loki
+Horizontally-scalable log aggregation, S3-backed (bucket + IAM + Pod Identity provisioned by
+Terraform). Queried from Grafana for log exploration. Its ruler can evaluate LogQL alert rules
+(e.g. error-rate, logging-stopped) and forward to Alertmanager. **Toggles:** `enable_loki`,
+`enable_loki_alerts`.
+
+### Grafana Tempo
+Distributed tracing backend, S3-backed, receiving OTLP spans. Lets you jump from logs/metrics
+to traces in Grafana. **Toggle:** `enable_tempo`.
+
+### OpenTelemetry Collector
+Vendor-neutral telemetry pipeline that receives OTLP from applications and exports traces to
+Tempo (extensible to metrics/logs). **Toggle:** `enable_otel_collector`.
+
+---
+
+## Security, policy & supply chain
+
+### OPA Gatekeeper
+Admission-control policy engine (Rego-based) that enforces organizational constraints (e.g.
+required labels, disallowed configs) on Kubernetes resources. **Toggle:** `enable_gatekeeper`.
+
+### Kyverno
+Kubernetes-native policy engine (YAML, not Rego) for validate/mutate/generate rules and image
+signature verification. Used here to enforce that color-app images are Cosign-signed.
+**Toggle:** `enable_kyverno`.
+
+### Falco
+Runtime security / threat detection. Uses a modern eBPF probe to watch syscalls and flag
+suspicious container behavior in real time; alerts surface via Falcosidekick. **Toggle:**
+`enable_falco`.
+
+### Trivy Operator
+Continuously scans running workloads and images for vulnerabilities and misconfigurations,
+publishing results as Kubernetes CRs. Complements ECR scan-on-push. **Toggle:**
+`enable_trivy_operator`.
+
+### External Secrets Operator
+Syncs secrets from AWS Secrets Manager / SSM Parameter Store into Kubernetes Secrets using
+workload IAM, so secrets never live in Git. **Toggle:** `enable_external_secrets`.
+
+### EKS Pod Identity / IRSA
+AWS-native mechanisms that grant pods scoped IAM permissions (no node-wide credentials). Used
+by Karpenter, Cluster Autoscaler, Loki, Tempo, and other platform services.
+
+---
+
+## Delivery, cost & resilience
+
+### Argo Rollouts
+Progressive-delivery controller for canary and blue-green deployments with automated analysis
+and rollback — a natural fit with ArgoCD for the color app. **Toggle:** `enable_argo_rollouts`.
+
+### Velero
+Backup and disaster recovery for cluster state and persistent volumes, stored in a dedicated
+S3 bucket (created by Terraform). Enables scheduled backups and restores. **Toggle:**
+`enable_velero`.
+
+### OpenCost
+Real-time Kubernetes cost monitoring and allocation (per namespace/workload), querying
+Prometheus for usage. Helps attribute and optimize spend. **Toggle:** `enable_opencost`.
+
+Live application image promotion is handled by the Helm workflows with Cosign/SBOM verification
+and digest deployment. Argo CD image-updater is not part of the current repository setup.
+
+---
+
+## Security & resilience baselines (always on)
+
+### EKS Secrets encryption (KMS)
+Kubernetes Secrets are encrypted at rest in etcd using a dedicated, rotating KMS key
+(envelope encryption) with a dedicated rotating KMS key. This protection is mandatory in the
+EKS module and is not configurable off.
+
+### VPC endpoints
+S3 gateway + ECR/STS/CloudWatch-Logs/EC2 interface endpoints keep image pulls and API traffic
+on the AWS backbone instead of the NAT gateway — lower cost and smaller attack surface.
+
+### Pod Security Standards + NetworkPolicy
+The app namespace is labeled `pod-security.kubernetes.io/enforce: restricted`, and ships a
+default-deny NetworkPolicy plus an allow-rule for ingress-nginx — baseline workload isolation.
+
+### HPA / PDB / topology spread
+The color app auto-scales on CPU (HPA), keeps a minimum available replica during disruptions
+(PodDisruptionBudget), and spreads replicas across zones/nodes (topologySpreadConstraints).
+
+### Application SLO alerts
+The platform alert rules include color-app availability and ingress 5xx-rate alerts in addition
+to node, pod, PVC, and certificate alerts. The rules assume kube-state-metrics and ingress-nginx
+metrics are scraped by kube-prometheus-stack. Alert annotations include a runbook URL that must
+be replaced with the repository's operational runbook location.
+
+### Kyverno baseline policies
+A policy pack (`kubernetes/policies/`) covers no `:latest` tags, required resource limits,
+required probes, run-as-non-root, and Cosign signature verification. Baseline policies are
+scoped to `color-app` and applied in Enforce mode through the approval-gated `policy-deploy.yml`
+workflow.
+
+Trivy blocks fixable high and critical image vulnerabilities in CI. `.trivyignore` is an exception file,
+not a blanket bypass; every entry requires an owner, ticket, reason, and expiration date.
+
+tfsec and Checkov block Terraform security findings in CI. Their exception process is documented
+in `.tfsec-exclusions.md` and `.checkov-exceptions.md`.
+
+### S3 lifecycle
+Loki/Tempo/Velero buckets get lifecycle rules (abort stale multipart uploads, expire
+non-current versions); ECR repos prune old/untagged images.
