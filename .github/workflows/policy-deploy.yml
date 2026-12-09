@@ -26,6 +26,7 @@ env:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     # Private EKS API requires a VPC-connected runner.
     runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
@@ -43,7 +44,7 @@ jobs:
       - name: Install kubectl
         uses: azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f # v4.0.0
         with:
-          version: v1.31.1
+          version: v1.35.0
 
       - name: Resolve fixed cluster
         id: vars

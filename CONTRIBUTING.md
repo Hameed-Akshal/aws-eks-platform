@@ -9,7 +9,7 @@ architecture and [tools.md](tools.md) for the tool catalog.
 ## 1. Workflow (how changes ship)
 
 ```
-branch ──► edit ──► PR ──► CI plan/build ──► review ──► merge to main ──► CI apply/deploy
+branch ──► edit ──► PR ──► CI checks/build ──► review ──► merge to main ──► CI apply/deploy
 ```
 
 - **All changes go through a PR.** Direct pushes to `main` should be disabled via branch
@@ -40,9 +40,10 @@ helm template color-app helm/app --set imageTag=dev
 ### CI scenarios (what runs when)
 
 **1. Initial provisioning / any `terraform/**` change**
-- PR → `terragrunt-plan` posts a `run-all plan` for dev/stage/prod; `ci-checks` runs
-  fmt/tflint/tfsec/Checkov; `infracost` posts a cost delta (if `INFRACOST_API_KEY` set).
-- Merge to main → `terragrunt-apply`: **dev auto → stage approval → prod approval**.
+- PR → `ci-checks` runs static checks without AWS credentials; `infracost` may post a cost delta if configured.
+- Run AWS-backed plans only from a trusted ref and approved runner. The `terragrunt-plan` and
+  `terraform-policy` workflows are manual and accept `main` only; they are not PR previews.
+- Merge to main → `terragrunt-apply`: **dev only**. Stage and production use separate approved promotion PRs and manual dispatch.
 
 **2. App update (`apps/**`)**
 - PR → `docker` builds + tests + Trivy-scans images (no push).
@@ -68,9 +69,9 @@ gh workflow run drift.yml                                                     # 
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `terragrunt-plan` | PR `terraform/**` | plan all envs, comment |
-| `terragrunt-apply` | push main `terraform/**` | apply dev→stage→prod (gated) |
-| `terragrunt-destroy` | manual | teardown (typed confirm) |
+| `terragrunt-plan` | manual on `main` | plan all environments without applying |
+| `terragrunt-apply` | dev: push to main; stage/prod: manual | approved promotion PR required for protected targets |
+| `terragrunt-destroy` | manual on main | dev teardown only (typed confirm) |
 | `ci-checks` | PR | fmt, tflint, tfsec, Checkov, helm lint, kubeconform |
 | `infracost` | PR `terraform/**` | cost estimate (needs `INFRACOST_API_KEY`) |
 | `drift` | schedule / manual | nightly drift detection |
@@ -80,137 +81,7 @@ gh workflow run drift.yml                                                     # 
 | `policy-deploy` | manual, environment-gated | render and enforce the Kyverno Cosign image policy |
 | `runtime-verify` | manual, environment-gated | verify private EKS access and platform/application health |
 | `policy-syntax` | PR `policy/**` | validate Conftest Terraform plan policies |
-| `terraform-policy` | PR `terraform/**` | generate plan JSON and enforce Conftest guardrails |
-| `dependency-review` | PR dependency changes | block high-severity dependency vulnerabilities |
-| `backup-restore-verify` | manual, stage/prod-gated | create, delete, and restore a temporary Velero backup |
-| `msk-verify` | manual, environment-gated | produce/consume a temporary authenticated Kafka message |
-| `security-services-verify` | manual, stage/prod-gated | verify Config, GuardDuty, and Security Hub state |
-
----
-
-## 2. Commit & PR conventions
-
-
-- Keep PRs scoped to one concern (one module, one env change, one app).
-- Run `terraform fmt -recursive` — CI fails on unformatted HCL.
-- PR description should state: what changed, which environments are affected, and the
-  expected plan (paste the key diff).
-- Never commit secrets, `*.tfvars`, state files, or `.terragrunt-cache` (already in
-  `.gitignore`).
-
----
-
-## 3. Adding a new module
-
-1. Create `terraform/modules/NN-<name>/` with `versions.tf`, `variables.tf`, `main.tf`,
-   `outputs.tf`. Declare only the providers it uses.
-2. Create `terraform/live/_envcommon/<name>.hcl`:
-   - `terraform { source = "${get_parent_terragrunt_dir()}/../modules/NN-<name>" }`
-   - `dependency` blocks (with `mock_outputs` for plan) for anything it consumes.
-   - If it talks to the cluster, add a `generate "k8s_providers"` block (copy from
-     `platform.hcl`/`observability.hcl`).
-   - `inputs = { ... }` mapping env values + dependency outputs.
-3. Add a unit per environment: `terraform/live/<env>/<name>/terragrunt.hcl` (copy an existing
-   6-line include).
-4. Add any new keys to `live/<env>/env.hcl`.
-5. `terraform validate` the module; `terragrunt plan` the unit.
-
-> Rule of thumb: **one concern per module**, values flow `env.hcl → _envcommon → module`.
-
----
-
-## 4. Adding / changing an environment
-
-1. Copy `live/dev/` to `live/<newenv>/` (keep the per-component unit folders).
-2. Edit `live/<newenv>/env.hcl` (unique `environment`, non-overlapping CIDRs, region, domain).
-3. If it needs approval gating, create a matching GitHub Environment and add it to
-   `terragrunt-apply.yml`.
-
----
-
-## 5. Enabling an add-on
-
-Most tools are a single toggle in `live/<env>/env.hcl` (default off). See the table in
-[README §8](README.md) / [tools.md](tools.md).
-
-Dev intentionally keeps a minimal add-on profile. Enable observability, backup, policy, and
-cost tooling in stage/prod unless a dev change specifically needs to exercise that component.
-
-```hcl
-# live/prod/env.hcl
-enable_cert_manager = true
-enable_loki         = true
-```
-
-Then apply just the affected unit:
-
-```bash
-cd terraform/live/prod/addons        && terragrunt apply   # blueprints-based tools
-cd terraform/live/prod/platform      && terragrunt apply   # KEDA/Kyverno/Falco/Trivy/OpenCost/nginx metrics
-cd terraform/live/prod/observability && terragrunt apply   # Loki/Tempo/OTel/dashboards/alerts
-```
-
----
-
-## 6. Secrets handling
-
-**Never put secrets in `env.hcl` (it is committed).** Secrets are read from environment
-variables via Terragrunt `get_env`:
-
-Use the single root `.env.example` as the complete variable inventory. Its sections are
-segregated by repository area: GitHub Actions, Terraform/OpenTofu, Helm, Argo CD, Kubernetes,
-apps, and MSK/runtime integration. Copy it to a local `.env`, replace the fake sample values,
-and export only the variables needed by the command being run. The real `.env` file is ignored
-and must never be committed.
-
-| Secret | Env var | Used by |
-|---|---|---|
-| Slack webhook | `SLACK_WEBHOOK_URL` | Alertmanager |
-| PagerDuty key | `PAGERDUTY_ROUTING_KEY` | Alertmanager |
-| Grafana admin password | `GRAFANA_ADMIN_PASSWORD` | Grafana |
-| Grafana SSO secret | `GRAFANA_SSO_CLIENT_SECRET` | Grafana SSO |
-| MSK SCRAM username | `MSK_SCRAM_USERNAME` | Amazon MSK |
-| MSK SCRAM password | `MSK_SCRAM_PASSWORD` | Amazon MSK |
-
-```bash
-export SLACK_WEBHOOK_URL="https://hooks.slack.com/services/..."
-export GRAFANA_ADMIN_PASSWORD="$(openssl rand -base64 24)"
-cd terraform/live/prod/addons && terragrunt apply
-```
-
-In CI, inject these as GitHub Secrets and export them in the apply job. For app secrets,
-prefer **External Secrets Operator** (`enable_external_secrets`) backed by AWS Secrets Manager.
-For MSK, enable the environment's `enable_msk` flag only after the SCRAM credentials are
-available to the MSK Terragrunt unit.
-
----
-
-## 7. Image signing
-
-`docker.yml` keyless-signs images with Cosign. To enforce in-cluster:
-
-1. Ensure `enable_kyverno = true` in the target environment.
-2. Configure `AWS_ACCOUNT_ID`, `AWS_REGION`, and the scoped `AWS_DEPLOY_ROLE` GitHub secret.
-3. Run `policy-deploy.yml` for the target environment. The workflow renders the exact GitHub
-   repository identity and ECR registry values before applying the enforced policy.
-
-Verify a signature locally:
-
-```bash
-cosign verify <ACCOUNT>.dkr.ecr.<REGION>.amazonaws.com/green@<digest> \
-  --certificate-identity-regexp "https://github.com/<ORG>/<REPO>/.*" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com
-```
-
----
-
-## 8. Troubleshooting
-
-| Symptom | Likely cause / fix |
-|---|---|
-| `terragrunt plan` errors on missing dependency outputs | First apply runs with `mock_outputs`; run `run-all apply` so parents exist, or apply `vpc`/`eks` first. |
-| Cluster-facing unit (`addons`/`platform`/`observability`) can't reach the API | Dev requires `EKS_PUBLIC_ACCESS_CIDRS_DEV`; stage/prod require a runner labeled `self-hosted`, `linux`, `eks-private` with VPC routing. |
-| `ImagePullBackOff` on the color app | Image tag not in ECR, or `AWS_ACCOUNT_ID` ≠ the account in manifests/values. Push the SHA tag first. |
+| `terraform-policy` | manual on `…1438 tokens truncated…count in manifests/values. Push the SHA tag first. |
 | ServiceMonitor/PrometheusRule not scraped | kube-prometheus-stack not installed, or label/namespace mismatch (we set `ruleSelectorNilUsesHelmValues=false`). |
 | Grafana has no Loki/Tempo data | Set `enable_grafana_observability_datasources=true` and ensure Loki/Tempo are up in the `observability` namespace. |
 | Karpenter not launching nodes | Check subnet/SG `karpenter.sh/discovery` tags and the NodePool/EC2NodeClass in the `autoscaler` unit. |
@@ -247,7 +118,7 @@ are configured.
 
 ## 10. Recommended repo/org settings (configure in GitHub, not code)
 
-- **Branch protection** on `main`: require PR, passing `ci-checks` + `terragrunt-plan`, ≥1
+- **Branch protection** on `main`: require PR, passing applicable `ci-checks`, ≥1
   review, and disallow direct pushes / force-pushes.
 - **Environments**: `dev` (auto), `stage` + `production` (required reviewers, optional wait
   timer) — these gate `terragrunt-apply` and `app-deploy`.

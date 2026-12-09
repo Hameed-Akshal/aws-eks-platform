@@ -8,10 +8,9 @@ and `yellow`) to ECR and EKS.
 
 The repository is GitHub Actions driven:
 
-- Pull requests plan infrastructure, validate manifests, build/test/scan application images, and
-  report cost or security findings where configured.
-- Merges to `main` apply infrastructure to `dev`, then gate `stage` and `prod` behind GitHub
-  Environment approvals.
+- Pull requests validate infrastructure and manifests, build/test/scan application images, and
+  report cost or security findings where configured. AWS-backed plans only run via manual dispatch from `main`.
+- Merges to `main` apply infrastructure to `dev` only. Stage and prod require separate approved promotion PRs and manual dispatch.
 - Application images are pushed with immutable Git SHA tags, keylessly signed with Cosign, and
   given an SBOM attestation. The application is deployed automatically to `dev`; stage and prod
   promotion is manual.
@@ -23,9 +22,9 @@ Read `ONBOARDING.md` for the mental model, `README.md` for provisioning and arch
 
 ### Required toolchain
 
-The documented local versions are OpenTofu 1.8.x, Terragrunt 0.67.x, AWS CLI v2, kubectl 1.31.x,
+The documented local versions are OpenTofu 1.8.x, Terragrunt 0.67.x, AWS CLI v2, kubectl 1.35.x,
 Helm 3.16.x, and Docker. CI pins OpenTofu `1.8.8`, Terragrunt `0.67.16`, Helm `3.16.2`, and
-kubectl `1.31.1` in the relevant workflows.
+kubectl `1.35.0` in the relevant workflows.
 
 ### Infrastructure checks
 

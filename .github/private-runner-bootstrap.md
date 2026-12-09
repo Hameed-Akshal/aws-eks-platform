@@ -37,7 +37,7 @@ self-hosted, linux, eks-private
 - OpenTofu 1.8.x
 - Terragrunt 0.67.x
 - Helm 3.16.x
-- kubectl 1.31.x
+- kubectl 1.35.x
 - kubeconform
 - Cosign
 - Kafka CLI tools for MSK validation

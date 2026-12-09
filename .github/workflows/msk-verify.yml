@@ -28,6 +28,7 @@ env:
 jobs:
   verify:
     name: Verify MSK in ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
     steps:

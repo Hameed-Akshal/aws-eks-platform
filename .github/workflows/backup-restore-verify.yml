@@ -27,6 +27,7 @@ env:
 jobs:
   verify:
     name: Verify Velero in ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, eks-private]
     environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
     steps:
@@ -43,7 +44,7 @@ jobs:
       - name: Install kubectl
         uses: azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f # v4.0.0
         with:
-          version: v1.31.1
+          version: v1.35.0
 
       - name: Install Velero CLI
         shell: bash

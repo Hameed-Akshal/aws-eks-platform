@@ -25,6 +25,7 @@ env:
 jobs:
   verify:
     name: Verify security services in ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, eks-private]
     environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}
     steps:

@@ -114,8 +114,7 @@ locals {
   storage_versioning_enabled = true
   # Stage-first AWS Config rollout; GuardDuty/Security Hub remain opt-in after validation.
   enable_security_services = true
-  enable_config            = true
-  enable_config_conformance_pack = true
+  enable_config_conformance_pack = false # Enable only with an owned or imported AWS Config recorder.
   enable_guardduty         = true
   enable_securityhub       = true
   enable_config            = false
