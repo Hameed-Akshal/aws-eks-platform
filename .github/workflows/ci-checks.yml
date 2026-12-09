@@ -1,12 +1,14 @@
 name: "CI checks"
 
 on:
+  push: {}
   pull_request:
     paths:
       - 'terraform/**'
       - 'helm/**'
       - 'kubernetes/**'
-      - '.github/workflows/ci-checks.yml'
+      - '.github/workflows/**'
+      - '.github/actionlint.yaml'
 
 permissions:
   contents: read
@@ -16,6 +18,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  workflow-lint:
+    name: GitHub Actions workflow lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Validate workflow syntax and expressions
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.9/actionlint_1.7.9_linux_amd64.tar.gz \
+            --output "$archive"
+          echo "233b280d05e100837f4af1433c7b40a5dcb306e3aa68fb4f17f8a7f45a7df7b4  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -shellcheck= -pyflakes=
+
   terraform-lint:
     name: Terraform lint & security
     runs-on: ubuntu-latest

@@ -70,11 +70,9 @@ out the order.
 ### Infrastructure change (e.g. bump node size, enable an add-on)
 1. Branch, edit `terraform/live/<env>/env.hcl` (or a module), push, open a **PR**.
 2. CI runs automatically:
-   - `terragrunt-plan` → posts the **plan** (what will change) as a PR comment, for dev/stage/prod.
    - `ci-checks` → format/lint/security scans. `infracost` → cost delta.
-3. A teammate **reviews the plan** and approves the PR. You **merge to main**.
-4. `terragrunt-apply` runs: **dev applies automatically**, then **stage** and **prod** each
-   **pause for a human to approve** (GitHub Environments).
+3. An authorized maintainer reviews a plan from a trusted checkout and approved runner when needed, then approves the PR. The cloud-backed workflow is manual on `main`, not a public PR check.
+4. `terragrunt-apply` applies **dev automatically**. Stage/prod require an approved promotion PR, a manual dispatch, and their configured GitHub Environment approval.
 
 ### Application change (e.g. edit the app, ship a new version)
 1. Edit `apps/green/` (etc.), push, open a **PR**.
@@ -310,6 +308,6 @@ flowchart TB
 
 ## 12. Where to go next
 
-- Make a **tiny dev-only PR** (e.g. bump `node_max_size` in `dev/env.hcl`) and watch the plan.
+- Make a **tiny dev-only PR** (e.g. bump `node_max_size` in `dev/env.hcl`) and watch the static checks.
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) end-to-end before your first infra change.
 - Ask: *which environment does my change apply to on merge?* (That's your blast radius.)

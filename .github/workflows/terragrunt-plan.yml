@@ -1,17 +1,12 @@
 name: "Terragrunt Plan"
 
-# Runs on every PR that touches infra. Produces a run-all plan per environment
-# and posts it back to the PR. No apply happens here.
+# Trusted AWS plan: dispatch from main only. PRs run credential-free CI.
 on:
-  pull_request:
-    paths:
-      - 'terraform/**'
-      - '.github/workflows/terragrunt-plan.yml'
+  workflow_dispatch: {}
 
 permissions:
   id-token: write      # AWS OIDC
   contents: read       # checkout
-  pull-requests: write # plan comment
 
 concurrency:
   group: terragrunt-plan-${{ github.ref }}
@@ -25,6 +20,7 @@ env:
 jobs:
   plan:
     name: Plan (${{ matrix.environment }})
+    if: github.ref == 'refs/heads/main'
     # Private EKS endpoints require VPC-connected runners.
     runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     strategy:
@@ -51,4 +47,3 @@ jobs:
           tg_version: ${{ env.TG_VERSION }}
           tg_dir: terraform/live/${{ matrix.environment }}
           tg_command: "run-all plan --terragrunt-non-interactive"
-          tg_comment: "1"

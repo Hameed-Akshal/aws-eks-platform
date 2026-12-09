@@ -33,7 +33,7 @@ AWS_PROD_APPLY_ROLE, AWS_DEPLOY_ROLE, AWS_DESTROY_ROLE
 
 ## Install and Register
 
-Install AWS CLI v2, OpenTofu 1.8.x, Terragrunt 0.67.x, Helm 3.16.x, kubectl 1.31.x, jq, Conftest,
+Install AWS CLI v2, OpenTofu 1.8.x, Terragrunt 0.67.x, Helm 3.16.x, kubectl 1.35.x, jq, Conftest,
 Cosign, Kafka CLI tools, and Velero CLI. Run the dry-run preflight:
 
 ```bash

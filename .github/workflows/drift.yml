@@ -33,7 +33,7 @@ jobs:
           role-session-name: GitHub-OIDC-Drift
 
       - name: Terragrunt run-all plan (detect drift)
-          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

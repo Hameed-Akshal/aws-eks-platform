@@ -30,7 +30,7 @@ env:
 jobs:
   destroy:
     name: Destroy ${{ inputs.environment }}
-    if: ${{ inputs.confirm == 'destroy' }}
+    if: github.ref == 'refs/heads/main' && inputs.environment == 'dev' && inputs.confirm == 'destroy'
     # Private EKS endpoints require VPC-connected runners.
     runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     # Reuse the same approval gate as applies for that environment.
@@ -43,7 +43,7 @@ jobs:
           aws-region: ${{ secrets.AWS_REGION }}
           role-session-name: GitHub-OIDC-Terragrunt
       - name: Terragrunt run-all destroy
-          uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
+        uses: gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077 # v3.4.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:

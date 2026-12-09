@@ -1,17 +1,11 @@
 name: "Terraform plan policy"
 
 on:
-  pull_request:
-    paths:
-      - 'terraform/**'
-      - 'policy/**'
-      - '.github/workflows/terraform-policy.yml'
   workflow_dispatch: {}
 
 permissions:
   id-token: write
   contents: read
-  pull-requests: read
 
 concurrency:
   group: terraform-policy-${{ github.ref }}
@@ -26,6 +20,7 @@ env:
 jobs:
   plan-policy:
     name: Policy (${{ matrix.environment }})
+    if: github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     strategy:
       fail-fast: false
@@ -64,7 +59,9 @@ jobs:
         env:
           PLAN_DIR: ${{ runner.temp }}/terraform-plans/${{ matrix.environment }}
         run: |
+          umask 077
           mkdir -p "$PLAN_DIR"
+          trap 'rm -rf -- "$PLAN_DIR"' EXIT
           terragrunt run-all plan \
             --terragrunt-non-interactive \
             --out-dir "$PLAN_DIR" \
@@ -76,13 +73,7 @@ jobs:
             json="${plan%.tfplan}.json"
             tofu show -json "$plan" > "$json"
             conftest test "$json" --policy policy
+            rm -f -- "$json"
           done < <(find "$PLAN_DIR" -type f -name '*.tfplan')
 
           test "$found" = 1
-
-      - name: Upload plan JSON artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: terraform-plan-${{ matrix.environment }}
-          path: ${{ runner.temp }}/terraform-plans/${{ matrix.environment }}/**/*.json
-          if-no-files-found: error

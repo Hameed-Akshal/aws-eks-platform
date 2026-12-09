@@ -26,7 +26,7 @@ Install the documented toolchain:
 - OpenTofu 1.8.x
 - Terragrunt 0.67.x
 - Helm 3.16.x
-- kubectl 1.31.x
+- kubectl 1.35.x
 - jq, Kafka CLI tools, and Velero CLI
 
 ## Dry Run

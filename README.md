@@ -28,7 +28,7 @@ Pull request -> plan / security checks -> review -> merge
 ### Local prerequisites
 
 ```text
-OpenTofu 1.8.x · Terragrunt 0.67.x · AWS CLI v2 · Helm 3.16.x · kubectl 1.31.x · Docker
+OpenTofu 1.8.x · Terragrunt 0.67.x · AWS CLI v2 · Helm 3.16.x · kubectl 1.35.x · Docker
 ```
 
 Copy the single environment inventory and replace synthetic values:
@@ -126,9 +126,9 @@ runner/linux/             EC2/WarpBuild private runner setup and dry run
 
 | Workflow | Purpose |
 |---|---|
-| `terragrunt-plan.yml` | Human-readable plans for all environments |
-| `terraform-policy.yml` | Machine-readable plan JSON plus Conftest guardrails |
-| `terragrunt-apply.yml` | Dev apply followed by stage/prod approvals |
+| `terragrunt-plan.yml` | Manual plans from `main` for all environments |
+| `terraform-policy.yml` | Manual Conftest plan checks on `main`, without raw plan uploads |
+| `terragrunt-apply.yml` | Automatic dev apply; stage/prod manually dispatched after an approved promotion PR |
 | `docker.yml` | Build, test, scan, push, sign, and SBOM-attest images |
 | `app-deploy.yml` | Automatic digest-verified dev deployment |
 | `helm.yml` | Environment-gated digest-verified Helm deployment |
