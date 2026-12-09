@@ -1,14 +1,13 @@
 # Repository Architecture
 
 This document explains the repository shape, dependency flow, and live-resource ownership.
-Operational commands belong in `CONTRIBUTING.md`; tool descriptions belong in `tools.md`; current
-work belongs in `nextsteps.md`.
+For first-run commands, see the [dev quickstart](docs/dev-quickstart.md). For delivery and private runners, see the [operator guide](docs/operations.md).
 
 ## Repository Shape
 
 ```mermaid
 flowchart TB
-  repo[terraform-eks-main] --> infra[terraform/]
+  repo[aws-eks-platform] --> infra[terraform/]
   repo --> app[apps/]
   repo --> helm[helm/app]
   repo --> k8s[kubernetes/]
@@ -44,7 +43,7 @@ flowchart LR
   classDef account fill:#fee,stroke:#a66;
 ```
 
-See `README.md` for the complete module catalog and `tools.md` for add-on responsibilities.
+See the [module directory](terraform/modules) and the [platform catalog](tools.md).
 
 ## Application Delivery
 
@@ -59,6 +58,7 @@ sequenceDiagram
   participant EKS as EKS
   Dev->>PR: Change app/chart
   PR->>Build: Build, test, scan
+  Note over Build: Publication is limited to a push on main
   Build->>ECR: Push Git SHA image
   Build->>ECR: Sign and attest SPDX SBOM
   Helm->>ECR: Resolve tag to digest
@@ -73,15 +73,17 @@ validation files only. See `CONTRIBUTING.md` for deployment commands.
 
 ## Environment Promotion
 
+The delivery workflow is configured as shown. CI and deployment still require [runtime verification](docs/platform-status.md).
+
 ```mermaid
 flowchart LR
-  pr[Pull request] --> checks[Checks, plans, policy]
+  pr[Pull request] --> checks[Static checks without AWS credentials]
   checks --> merge[Merge main]
-  merge --> dev[Dev]
-  dev --> stage{Stage approval}
-  stage --> stageapply[Stage]
-  stageapply --> prod{Production approval}
-  prod --> prodapply[Production]
+  merge --> dev[Automatic dev delivery]
+  promotion[Separate promotion PR] --> owner{Code owner approves final revision}
+  owner --> dispatch[Merge and dispatch on main]
+  dispatch --> stage{Stage environment gate}
+  dispatch --> prod{Production environment gate}
 ```
 
 | Environment | EKS API | Runner |
@@ -107,7 +109,7 @@ flowchart TB
   runtime --> security[Account security services]
 ```
 
-See `CONTRIBUTING.md` for the workflow reference and `nextsteps.md` for runtime blockers.
+See `CONTRIBUTING.md` for the workflow reference and [platform status](docs/platform-status.md) for runtime blockers.
 
 ## Security Ownership
 
@@ -124,4 +126,4 @@ private environment boundaries, and documented exceptions. See `AGENTS.md`, `too
 5. Add plan, policy, verification, and rollback paths.
 6. Disable new account-level services until ownership and prerequisites are confirmed.
 
-See `nextsteps.md` for the ticket-style execution board.
+See [platform status](docs/platform-status.md) for the ticket-style execution board.

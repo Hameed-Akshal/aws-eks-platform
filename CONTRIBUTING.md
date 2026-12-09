@@ -1,5 +1,7 @@
 # Contributing & Runbook
 
+New here? [Run the app locally](README.md#try-the-app-locally) or follow the [AWS dev quickstart](docs/dev-quickstart.md). For delivery safeguards, use the [operator guide](docs/operations.md); for planned work, use [platform status](docs/platform-status.md).
+
 How to work in this repo: the PR workflow, adding modules/environments, enabling
 add-ons, handling secrets, and troubleshooting. See [README.md](README.md) for
 architecture and [tools.md](tools.md) for the tool catalog.
@@ -52,12 +54,12 @@ helm template color-app helm/app --set imageTag=dev
 
 **3. Manifest/chart update (`helm/**` or `kubernetes/**`)**
 - PR → `ci-checks` runs `helm lint` + `kubeconform`.
-   - Merge to main → Helm deploys the app; raw manifests remain validation/reference files.
+- A chart-only change does not trigger the image build. Use Helm dispatch when you need a rollout. Raw manifests remain validation/reference files.
 
 **4. Manual execution (Actions tab → Run workflow, or `gh workflow run`)**
 ```bash
-gh workflow run helm.yml -f environment=prod -f image_tag=<git-sha>   # promote to prod
-gh workflow run helm.yml -f environment=stage -f image_tag=<git-sha>
+gh workflow run helm.yml -f environment=prod -f image_tag="$IMAGE_TAG" -f promotion_pr="$PROMOTION_PR"
+gh workflow run helm.yml -f environment=stage -f image_tag="$IMAGE_TAG" -f promotion_pr="$PROMOTION_PR"
 gh workflow run terragrunt-destroy.yml -f environment=dev -f confirm=destroy
 gh workflow run drift.yml                                                     # on-demand drift
 ```
@@ -170,10 +172,4 @@ are configured.
 - **Secrets**: scoped AWS roles, `AWS_REGION`, `AWS_ACCOUNT_ID` (required); `INFRACOST_API_KEY`
   (optional); app/runtime secrets via External Secrets, alert secrets via env vars.
 
-## 11. Further additions (not yet wired)
-
-- `terraform test` / Terratest for modules; `helm unittest` for the chart
-- Conftest/OPA policy gate on the plan JSON
-- Argo Rollouts canary gates for full progressive delivery
-- Slack/PagerDuty CI notifications on apply success/failure
-- `dorny/paths-filter` to plan only the changed environment
+For future work, see [Platform status and roadmap](docs/platform-status.md).
