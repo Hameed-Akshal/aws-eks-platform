@@ -140,8 +140,9 @@ runner/linux/             EC2/WarpBuild private runner setup and dry run
 | `secret-scan.yml` | Gitleaks repository/history scan |
 | `dependency-review.yml` | High-severity dependency review |
 
-All workflow actions are pinned to commit SHAs. The inventory is maintained in
-[`.github/workflows/actions.lock`](.github/workflows/actions.lock).
+All workflow actions are pinned to full commit SHAs in their workflow files. If adopting a
+workflow dependency lockfile later, generate it with GitHub’s official `gh actions-lock`
+extension; do not hand-write it.
 
 ## Security Model
 
