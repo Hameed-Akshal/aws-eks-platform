@@ -9,6 +9,8 @@ on:
       - 'kubernetes/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
+      - '.github/scripts/validate-loki-rules.py'
+      - 'docs/runbooks/**'
 
 permissions:
   contents: read
@@ -88,3 +90,17 @@ jobs:
         run: |
           kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml
           kubeconform -strict -ignore-missing-schemas -summary kubernetes/color-app.yaml
+
+
+  loki-rules:
+    name: Loki alert metadata and runbooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate locally
+        run: |
+          python3 -m venv "$RUNNER_TEMP/loki-rule-checks"
+          "$RUNNER_TEMP/loki-rule-checks/bin/python" -m pip install --only-binary=:all: PyYAML==6.0.3
+          "$RUNNER_TEMP/loki-rule-checks/bin/python" .github/scripts/validate-loki-rules.py

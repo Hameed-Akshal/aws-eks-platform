@@ -10,6 +10,7 @@ groups:
         annotations:
           summary: "High error-log rate in {{ $labels.namespace }}"
           description: "More than 10 error logs/sec over 5m for 10 minutes."
+          runbook_url: https://github.com/Hameed-Akshal/aws-eks-platform/blob/main/docs/runbooks/loki-alerts.md#high-error-log-rate
       - alert: PodLoggingStopped
         expr: |
           sum by (namespace) (count_over_time({namespace=~".+"}[10m])) == 0
@@ -19,3 +20,4 @@ groups:
         annotations:
           summary: "No logs received from {{ $labels.namespace }}"
           description: "No log lines ingested for 15 minutes (possible logging outage)."
+          runbook_url: https://github.com/Hameed-Akshal/aws-eks-platform/blob/main/docs/runbooks/loki-alerts.md#pod-logging-stopped
