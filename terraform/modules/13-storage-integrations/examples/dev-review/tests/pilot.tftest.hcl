@@ -1,3 +1,8 @@
+variables {
+  source_region      = "us-east-2"
+  replication_region = "us-west-2"
+}
+
 mock_provider "aws" {
   mock_data "aws_caller_identity" {
     defaults = { account_id = "123456789012" }
@@ -22,7 +27,6 @@ run "approved_dev_inputs_plan" {
       source_bucket                          = "pr6-dev-source-example"
       access_log_bucket                      = "pr6-dev-logs-example"
       replica_bucket                         = "pr6-dev-replica-example"
-      replica_region                         = "us-west-2"
       replica_kms_key_arn                    = "arn:aws:kms:us-west-2:123456789012:key/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
       replication_role_arn                   = "arn:aws:iam::123456789012:role/pr6-dev-replication"
       source_and_target_versioning_confirmed = true
@@ -57,7 +61,6 @@ run "unreviewed_event_path_is_rejected" {
       source_bucket                          = "pr6-dev-source-example"
       access_log_bucket                      = "pr6-dev-logs-example"
       replica_bucket                         = "pr6-dev-replica-example"
-      replica_region                         = "us-west-2"
       replica_kms_key_arn                    = "arn:aws:kms:us-west-2:123456789012:key/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
       replication_role_arn                   = "arn:aws:iam::123456789012:role/pr6-dev-replication"
       source_and_target_versioning_confirmed = true

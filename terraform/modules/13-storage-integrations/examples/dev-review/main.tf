@@ -10,13 +10,11 @@ terraform {
 }
 
 locals {
-  # This is the repository's dev region; never call this from terraform/live.
-  source_region = "us-east-2"
-  pilot         = var.pilot
+  pilot = var.pilot
 }
 
 provider "aws" {
-  region              = local.source_region
+  region              = var.source_region
   allowed_account_ids = local.pilot == null ? null : [local.pilot.account_id]
 }
 
@@ -25,7 +23,7 @@ module "pilot" {
 
   sources = local.pilot == null ? {} : {
     (local.pilot.source_bucket) = {
-      region      = local.source_region
+      region      = var.source_region
       account_id  = local.pilot.account_id
       eventbridge = true
       access_logging = {
@@ -35,7 +33,7 @@ module "pilot" {
       }
       replication = {
         destination_bucket                     = local.pilot.replica_bucket
-        destination_region                     = local.pilot.replica_region
+        destination_region                     = var.replication_region
         destination_kms_key_arn                = local.pilot.replica_kms_key_arn
         role_arn                               = local.pilot.replication_role_arn
         prefix                                 = "pr6-dev-probe/"

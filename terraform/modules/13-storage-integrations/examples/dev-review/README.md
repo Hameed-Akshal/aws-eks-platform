@@ -7,11 +7,11 @@ Checkov findings are fixed. Do not run apply during review.
 ## Design
 
 - **Source:** one new, otherwise unused `pr6-dev-*` bucket in the repository's
-  dev region, `us-east-2`. Keep public access blocked and versioning enabled.
+  dev `region`. Keep public access blocked and versioning enabled.
   Use a single synthetic probe object under `pr6-dev-probe/`; do not use app
   data, backups, or existing Loki, Tempo, Velero, or AWS Config buckets.
 - **Replica:** another versioned `pr6-dev-*` bucket in a region approved by the
-  dev owner. Use a customer-managed key in that region and a source-account
+  dev owner (`s3_replication_region`). Use a customer-managed key in that region and a source-account
   replication role scoped to the probe prefix and the relevant keys. Existing
   objects and delete markers are not replicated by this pilot.
 - **Logs:** a separate `pr6-dev-*` bucket in the dev account and source region,
@@ -24,6 +24,16 @@ Checkov findings are fixed. Do not run apply during review.
 
 The example manages only the opt-in integrations. It does not create the
 buckets, key, IAM role, destination policy, event route, or consumer.
+
+## Region settings
+
+The review-only Terragrunt wrapper reads `region` and `s3_replication_region`
+from [the dev environment config](../../../../live/dev/env.hcl). Add an
+optional `s3_bucket_region` override there only if the source bucket is in a
+different region from the rest of the environment. Neither the
+reusable module nor the pilot root sets region defaults. If running Terraform
+directly instead of Terragrunt, supply both inputs from the same dev config.
+Do not store real bucket/account inputs in this public repository.
 
 ## Review gates
 
