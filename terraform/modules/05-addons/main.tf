@@ -188,77 +188,77 @@ locals {
           {
             alert       = "NodeCPUSaturation"
             expr        = "(100 - (avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])) * 100)) > 85"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "warning" }
             annotations = { summary = "Node CPU saturated ({{ $labels.instance }})", description = "CPU > 85% for 10m." }
           },
           {
             alert       = "NodeMemorySaturation"
             expr        = "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "warning" }
             annotations = { summary = "Node memory saturated ({{ $labels.instance }})", description = "Memory > 85% for 10m." }
           },
           {
             alert       = "PodCrashLooping"
             expr        = "increase(kube_pod_container_status_restarts_total[15m]) > 3"
-            for         = "5m"
+            "for"       = "5m"
             labels      = { severity = "warning" }
             annotations = { summary = "Pod crash looping ({{ $labels.namespace }}/{{ $labels.pod }})", description = "More than 3 restarts in 15m." }
           },
           {
             alert       = "PVCAlmostFull"
             expr        = "kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.85"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "warning" }
             annotations = { summary = "PVC almost full ({{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }})", description = "PVC usage > 85%." }
           },
           {
             alert       = "PVCCritical"
             expr        = "kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes > 0.95"
-            for         = "5m"
+            "for"       = "5m"
             labels      = { severity = "critical" }
             annotations = { summary = "PVC critically full ({{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }})", description = "PVC usage > 95%." }
           },
           {
             alert       = "KubeNodeNotReady"
             expr        = "kube_node_status_condition{condition=\"Ready\",status=\"true\"} == 0"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "critical" }
             annotations = { summary = "Node not ready ({{ $labels.node }})", description = "Node has been NotReady for 10m." }
           },
           {
             alert       = "CertificateExpiringSoon"
             expr        = "(certmanager_certificate_expiration_timestamp_seconds - time()) < (7 * 24 * 3600)"
-            for         = "1h"
+            "for"       = "1h"
             labels      = { severity = "warning" }
             annotations = { summary = "Certificate expiring soon ({{ $labels.name }})", description = "cert-manager certificate expires in < 7 days." }
           },
           {
             alert       = "ColorAppUnavailable"
             expr        = "sum by (deployment) (kube_deployment_status_replicas_available{namespace=\"color-app\",deployment=~\"(green|red|yellow)-app\"}) < 2"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "critical", service = "color-app" }
             annotations = { summary = "Color app availability below target", description = "A color-app deployment has fewer than two available replicas for 10m.", runbook_url = "https://github.com/example/platform-repository/blob/main/CONTRIBUTING.md" }
           },
           {
             alert       = "ColorAppHigh5xxRate"
             expr        = "sum(rate(nginx_ingress_controller_requests{namespace=\"color-app\",status=~\"5..\"}[5m])) / sum(rate(nginx_ingress_controller_requests{namespace=\"color-app\"}[5m])) > 0.05"
-            for         = "10m"
+            "for"       = "10m"
             labels      = { severity = "warning", service = "color-app" }
             annotations = { summary = "Color app 5xx rate above 5%", description = "Ingress requests to color-app are returning 5xx responses above the SLO threshold for 10m.", runbook_url = "https://github.com/example/platform-repository/blob/main/CONTRIBUTING.md" }
           },
           {
             alert       = "MSKUnderReplicatedPartitions"
             expr        = "sum(aws_msk_under_replicated_partitions) > 0"
-            for         = "5m"
+            "for"       = "5m"
             labels      = { severity = "critical", service = "msk" }
             annotations = { summary = "MSK has under-replicated partitions", description = "Kafka replication health is degraded.", runbook_url = "https://github.com/example/platform-repository/blob/main/CONTRIBUTING.md" }
           },
           {
             alert       = "MSKOfflinePartitions"
             expr        = "sum(aws_msk_offline_partitions_count) > 0"
-            for         = "2m"
+            "for"       = "2m"
             labels      = { severity = "critical", service = "msk" }
             annotations = { summary = "MSK has offline partitions", description = "One or more Kafka partitions are unavailable.", runbook_url = "https://github.com/example/platform-repository/blob/main/CONTRIBUTING.md" }
           },

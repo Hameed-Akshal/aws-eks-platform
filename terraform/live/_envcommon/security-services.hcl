@@ -22,6 +22,7 @@ inputs = {
   enable_config      = lookup(local.env, "enable_config", false)
   enable_config_conformance_pack = lookup(local.env, "enable_config_conformance_pack", false)
   config_bucket_name = get_env("AWS_CONFIG_BUCKET_${upper(local.env.environment)}", "")
+  config_kms_key_arn = get_env("AWS_CONFIG_KMS_KEY_ARN_${upper(local.env.environment)}", "")
   config_role_arn    = get_env("AWS_CONFIG_ROLE_ARN_${upper(local.env.environment)}", "")
   tags               = local.tags
 }

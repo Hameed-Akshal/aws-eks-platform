@@ -44,6 +44,18 @@ variable "config_bucket_name" {
   default     = ""
 }
 
+variable "config_kms_key_arn" {
+  description = "Existing same-region customer-managed KMS key ARN for AWS Config delivery. Required when creating the bucket; optional for an externally managed bucket. The key owner must grant AWS Config delivery access."
+  type        = string
+  default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.config_kms_key_arn == "" || can(regex("^arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.config_kms_key_arn))
+    error_message = "config_kms_key_arn must be a KMS key ARN (not an alias) or empty."
+  }
+}
+
 variable "config_role_arn" {
   description = "Optional existing IAM role ARN assumed by AWS Config. Empty creates one."
   type        = string
