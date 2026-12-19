@@ -6,6 +6,32 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
+from datetime import datetime, timezone
+
+
+# PR #6, platform-team. See .checkov-exceptions.md for scope and remediation.
+EXPIRES_AT = datetime.fromisoformat("2027-02-01T00:00:00+00:00")
+DEFERRALS = Counter()
+
+
+def defer(module, resource, *checks):
+    for check in checks:
+        DEFERRALS[("terraform", f"/modules/{module}/main.tf", resource, check)] = 1
+
+
+storage_checks = ("CKV_AWS_144", "CKV2_AWS_62")
+for bucket in ("loki", "tempo", "access_logs[0]"):
+    defer("10-observability", f"aws_s3_bucket.{bucket}", *storage_checks)
+defer("05-addons", "aws_s3_bucket.velero", *storage_checks, "CKV_AWS_18")
+defer("12-security-services", "aws_s3_bucket.config", *storage_checks, "CKV_AWS_18")
+defer("12-security-services", "aws_guardduty_detector.this", "CKV2_AWS_3")
+defer("11-msk", "aws_secretsmanager_secret.scram", "CKV2_AWS_57")
+
+
+def blocking_findings(findings, now):
+    if now >= EXPIRES_AT:
+        return findings
+    return findings - DEFERRALS
 
 
 def git(*args):
@@ -64,8 +90,18 @@ def main():
     checkov = os.environ["CHECKOV"]
     base = os.environ.get("BASE_SHA", "")
     head_findings, head_parse = scan(workspace / "terraform", checkov)
-    report(head_findings, head_parse)
-    if not head_findings and not any(head_parse.values()):
+    now = datetime.now(timezone.utc)
+    blocking = blocking_findings(head_findings, now)
+    deferred = head_findings - blocking
+    if deferred:
+        print("::warning::Approved deferrals through 2027-01-31 UTC (PR #6):")
+        report(deferred, Counter())
+    print("Findings outside active deferrals:")
+    report(blocking, head_parse)
+    if now >= EXPIRES_AT and head_findings & DEFERRALS:
+        print("::error::Checkov deferrals expired. Resolve the reported controls.")
+        return 1
+    if not blocking and not any(head_parse.values()):
         return 0
     if (
         os.environ.get("GITHUB_EVENT_NAME") != "pull_request"
@@ -88,7 +124,7 @@ def main():
             base_findings, base_parse = scan(checkout / "terraform", checkov)
         finally:
             subprocess.run(["git", "worktree", "remove", str(checkout)], check=True)
-    if head_findings - base_findings or head_parse - base_parse:
+    if blocking - blocking_findings(base_findings, now) or head_parse - base_parse:
         print("New Checkov findings or parsing errors relative to the PR base.")
         return 1
     print("::warning::Checkov findings and parsing errors are unchanged from the base commit. Review the full report above.")
