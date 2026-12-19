@@ -25,7 +25,7 @@ baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl`
 - Private hosted zones / split-horizon DNS; private-only API endpoint + bastion/VPN.
 
 ## Observability / SRE
-- **SLOs + error budgets** (Sloth generates the Prometheus rules).
+- **SLOs + error budgets:** [Color app offline trial](monitoring/slo/README.md). Verify live metrics and routing before rollout; consider Sloth when onboarding more services.
 - **Synthetic/blackbox** probes for public endpoints.
 - Prometheus **long-term storage** (Thanos / Mimir).
 - **Dashboards-as-code** via the Terraform `grafana` provider.
