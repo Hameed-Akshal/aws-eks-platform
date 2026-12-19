@@ -1,0 +1,63 @@
+name: PR deployment smoke
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-deployment-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  helm-image-contract:
+    name: Helm image contract (offline render)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814 # v4.2.0
+        with:
+          version: v3.16.2
+      - name: Assert all color deployments use their intended images
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          import subprocess
+
+          colors = ('green', 'red', 'yellow')
+          repos = {color: f'registry.invalid/pr-smoke/{color}' for color in colors}
+          digests = {color: 'sha256:' + digit * 64 for color, digit in zip(colors, '123')}
+          tag = 'pr-fallback'
+          command = ['helm', 'template', 'pr-smoke', 'helm/app',
+                     '--show-only', 'templates/deployments.yaml',
+                     '--set-string', f'imageTag={tag}']
+          for color in colors:
+              command.extend(('--set-string', f'{color}.image.repository={repos[color]}'))
+
+          for use_digest in (True, False):
+              render_command = command.copy()
+              if use_digest:
+                  for color in colors:
+                      render_command.extend(('--set-string', f'{color}.image.digest={digests[color]}'))
+              manifest = subprocess.check_output(render_command, text=True)
+              actual = {}
+              for doc in re.split(r'(?m)^---\s*$', manifest):
+                  if not re.search(r'(?m)^kind: Deployment\s*$', doc):
+                      continue
+                  names = re.findall(r'(?m)^  name: (\S+)\s*$', doc)
+                  images = re.findall(r'(?m)^\s+image: "?([^"\s]+)"?\s*$', doc)
+                  if len(names) != 1 or len(images) != 1 or names[0] in actual:
+                      raise SystemExit(f'Unexpected Deployment name/image layout: {names}, {images}')
+                  actual[names[0]] = images[0]
+              expected = {f'{color}-app': repos[color] +
+                          (f'@{digests[color]}' if use_digest else f':{tag}') for color in colors}
+              if actual != expected:
+                  raise SystemExit(f'Deployment image mismatch: expected {expected}; got {actual}')
+              print('Digest precedence passed' if use_digest else 'Tag fallback passed')
+          PY

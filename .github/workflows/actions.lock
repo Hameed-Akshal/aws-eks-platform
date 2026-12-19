@@ -48,6 +48,9 @@ workflows:
         - 'azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f'
     '.github/workflows/policy-syntax.yml':
         - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+    '.github/workflows/pr-deployment-smoke.yml':
+        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
     '.github/workflows/runtime-verify.yml':
         - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
         - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'

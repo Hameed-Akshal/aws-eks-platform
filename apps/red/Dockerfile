@@ -1,5 +1,5 @@
 # nginx-unprivileged runs as a non-root user (uid 101) and listens on 8080.
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine3.24@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 
 LABEL org.opencontainers.image.title="red" \
       org.opencontainers.image.description="Color demo app (red)"
