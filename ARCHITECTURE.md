@@ -125,3 +125,14 @@ private environment boundaries, and documented exceptions. See `AGENTS.md`, `too
 6. Disable new account-level services until ownership and prerequisites are confirmed.
 
 See `nextsteps.md` for the ticket-style execution board.
+
+## Proposed experiment boundaries
+
+In the [planned lab](ROADMAP.md#cloud-native-learning-path), k6 sends requests
+to a dedicated test endpoint. Istio controls routing and mTLS. Kiali reads mesh
+telemetry. Cilium enforces the selected network policy and Hubble observes flows.
+Kiali and Hubble sit outside the application request path. Chaos Mesh introduces
+a bounded fault only after the baseline is recorded.
+
+Keep the existing Helm release and ingress independent. Test CNI changes in a
+separate cluster because a namespace cannot isolate changes to node networking.

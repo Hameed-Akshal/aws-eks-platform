@@ -12,3 +12,10 @@ kubeconform -strict -ignore-missing-schemas /tmp/color-app.rendered.yaml
 
 Manual RBAC templates were removed during cleanup. Kubernetes access is managed through explicit
 EKS access entries and the supported Helm deployment path.
+
+## Future routing exercise
+
+For [Istio and Kiali](../ROADMAP.md#cloud-native-learning-path), trace the three path mappings in
+[color-app.yaml](color-app.yaml). Check response content for each color before
+testing a weighted route. Keep experimental routes in the lab namespace
+and leave the Helm-managed ingress unchanged.

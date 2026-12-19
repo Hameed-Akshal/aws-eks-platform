@@ -20,3 +20,9 @@ not require AWS credentials.
 
 This repository declares ownership; that does not itself enable GitHub branch
 protection. GitHub does not allow a PR author to approve their own PR.
+
+## Lab promotion boundary
+
+The [planned dev exercises](../../ROADMAP.md#cloud-native-learning-path) are outside release promotion. A k6 report
+can inform review, but it cannot approve a release. Keep network migrations
+and fault experiments out of the automatic promotion path.

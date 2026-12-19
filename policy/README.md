@@ -23,3 +23,10 @@ conftest test /tmp/tfplan.json --policy policy
 `terraform-policy.yml` generates machine-readable plan JSON for each environment, evaluates every
 generated plan with Conftest, and uploads the JSON artifacts. The human-readable Terragrunt plan
 comment remains useful for review but is not a substitute for policy evaluation.
+
+## Coverage for proposed labs
+
+The current plan rules do not bound k6 request rates, validate Istio route
+weights or limit Chaos Mesh selectors. For the [planned experiments](../ROADMAP.md#cloud-native-learning-path),
+review rendered Kubernetes resources and test limits separately. Include a
+negative test that rejects selectors outside the lab namespace.

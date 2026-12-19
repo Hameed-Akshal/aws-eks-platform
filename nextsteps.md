@@ -9,7 +9,7 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
 |---|---|---|---|---|---|---|
 | DOC-001 | `[NEXT]` | Medium | `ONBOARDING.md`, `CONTRIBUTING.md` | Keep first-day guidance in Onboarding; centralize operational procedures in Contributing. | Confirm current workflow inputs, triggers, and approval requirements. | Compare documented examples against workflow YAML; check Markdown links. |
-| DATA-004 | `[IN PROGRESS]` | High | Terraform remediation and dev-only S3 pilot | Review the subnet, encryption and parser fixes plus the default-off pilot; activate no controls until approved. | Confirm dev destinations and owners; review a non-production plan before merging. | [PR #6](https://github.com/Hameed-Akshal/aws-eks-platform/pull/6) is open; mock tests passed; 14 findings remain, zero parse errors. |
+| DATA-004 | `[IN PROGRESS]` | High | [PR #6](https://github.com/Hameed-Akshal/aws-eks-platform/pull/6) | Review opt-in storage, MSK rotation and GuardDuty controls. | Confirm AWS owners and destinations before activation. | Inspect a non-production plan and verify actual delivery, enrollment and rotation separately. |
 | SEC-002 | `[BLOCKED]` | Critical | EKS endpoint, runner network | Dev uses a CIDR-restricted public endpoint; stage/prod remain private-only. | Dev runtime CIDR is documented as `203.0.113.0/26` but must be replaced with a routable approved CIDR; stage/prod require VPC runner with DNS and `eks-private` labels. | `aws eks describe-cluster`; `kubectl get nodes`. |
 | SEC-003 | `[BLOCKED]` | Critical | GitHub IAM/OIDC | Separate plan, apply, ECR, deploy, and destroy roles. | IAM roles and GitHub secrets provisioned; negative permission tests pass. | IAM simulation and workflow runs. |
 | SEC-004 | `[BLOCKED]` | Critical | Helm deployment workflow | Fixed environment mapping, approval gates, digest deployment, Helm-only ownership. | Private runner and GitHub Environments available. | Manual deploy, invalid input rejection, rollback. |
@@ -26,15 +26,28 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Add tested MSK-compatible credential rotation. | Approved rotation Lambda/service. Review `2027-01-31`; exception `CKV2_AWS_57`. | Rotation and client reconnect test. |
 | DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Add cross-region replication and event notifications. | Approved DR region, replication IAM, and event consumer. Review `2027-01-31`; exceptions `CKV_AWS_144`, `CKV2_AWS_62`. | Replication and notification tests. |
 
+## Planned experiments
+
+Follow the [roadmap](ROADMAP.md#cloud-native-learning-path) in order. Each ticket
+requires an isolated target and a named operator before live execution.
+
+| Ticket | Status | Deliverable | Acceptance evidence |
+|---|---|---|---|
+| LAB-001 | Planned | Grafana k6 baseline | Repeatable per-color checks, rate cap and latency/error summary. |
+| LAB-002 | Planned | Istio and Kiali sandbox | Verified mTLS, measured traffic split and successful route rollback. |
+| LAB-003 | Planned | Cilium and Hubble trial | Reviewed VPC CNI design, DNS checks and both allowed and denied flows. |
+| LAB-004 | Planned | Chaos Mesh recovery drill | Bounded single-replica fault, alert timeline and full recovery. |
+
 ## Verification Status
 
 | Check | Result |
 |---|---|
 | Terraform formatting | Passed with `terraform fmt -check -recursive`. |
 | Selected module validation | Passed after provider initialization for VPC, EKS, MSK, and security-services modules. |
-| Checkov | Current [PR #6 CI](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50495791861) fails strict Checkov: 14 findings, zero parsing errors. Runtime validation is separate. |
+| Checkov | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859213/job/155919943450) passed with zero findings and zero parsing errors. This measures source definitions only. |
+| Gitleaks | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859261) passed the history scan. |
 | Terragrunt plan/apply | Blocked: Terragrunt, private runner, and AWS credentials unavailable locally. |
-| tfsec | Blocked: tool unavailable locally. |
+| tfsec | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859213/job/155919943450) recorded 40 passes and three wildcard findings on the VPC Flow Logs policy. See [review notes](.tfsec-exclusions.md). |
 | Helm runtime validation | Blocked: Helm/private runner/cluster access unavailable locally. |
 | AWS account verification | Blocked: AWS credentials unavailable locally. |
 

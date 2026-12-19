@@ -88,3 +88,9 @@ Use `backup-restore-verify.yml` only for stage/prod after confirming the Velero 
 It creates a temporary namespace, backs it up, deletes it, restores it, verifies the workload
 and ConfigMap, and cleans up the backup and namespace. The runner role needs the same EKS access
 as deployment verification; Velero Pod Identity needs access to the configured backup bucket.
+
+## Experiment access
+
+The [lab roadmap](../ROADMAP.md#cloud-native-learning-path) adds no runner labels or permissions. For a future
+private test endpoint, verify DNS and connectivity from a trusted workload
+before enabling traffic. Keep load generation off the deployment runner.

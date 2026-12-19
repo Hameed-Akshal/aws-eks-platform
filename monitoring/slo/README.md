@@ -28,3 +28,11 @@ From this directory:
 promtool check rules color-app.rules.yml
 promtool test rules color-app.test.yml
 ```
+
+## Synthetic traffic and recovery drills
+
+For [LAB-001 and LAB-004](../../ROADMAP.md#cloud-native-learning-path), use a dedicated lab host or namespace that
+can be distinguished in the actual ingress metrics. Verify the SLO query
+excludes it before generating traffic. A client tag alone cannot filter the
+ingress counter. Report k6 transport errors, content mismatches and p95
+latency separately from the 30-day non-5xx objective.

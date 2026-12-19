@@ -311,3 +311,11 @@ flowchart TB
 - Make a **tiny dev-only PR** (e.g. bump `node_max_size` in `dev/env.hcl`) and watch the static checks.
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) end-to-end before your first infra change.
 - Ask: *which environment does my change apply to on merge?* (That's your blast radius.)
+
+## Practice with the color app
+
+Start with [LAB-001](ROADMAP.md#cloud-native-learning-path). Trace
+`/green/index.html` from the Helm ingress to its Service and pod. Repeat for
+red and yellow. Write down which response content proves each route is correct.
+Then sketch where k6 would measure latency, Kiali would show a service edge
+and Hubble would show a denied flow. This exercise needs no AWS access.

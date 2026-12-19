@@ -275,3 +275,17 @@ in `.tfsec-exclusions.md` and `.checkov-exceptions.md`.
 ### S3 lifecycle
 Loki/Tempo/Velero buckets get lifecycle rules (abort stale multipart uploads, expire
 non-current versions); ECR repos prune old/untagged images.
+
+## Planned cloud-native tools
+
+These tools have no enablement flags in this branch. Follow the
+[roadmap](ROADMAP.md#cloud-native-learning-path) for sequence and exit criteria.
+
+| Tool | What to practice | What to compare |
+|---|---|---|
+| Grafana k6 | Generate bounded HTTP traffic and assert expected content. | Client latency and errors against ingress metrics. |
+| Istio | Configure service identity, mTLS and weighted routes. | Request success and latency before and after enrollment. |
+| Kiali | Inspect mesh traffic graphs and routing configuration. | Observed service edges against intended destinations. |
+| Cilium | Evaluate eBPF networking and policy enforcement on EKS. | DNS, pod addressing and isolation against the VPC CNI baseline. |
+| Hubble | Observe flow verdicts and dropped connections. | Network decisions against application failures. |
+| Chaos Mesh | Run a time-limited fault against a selected lab replica. | Recovery time and alert behavior against a healthy run. |

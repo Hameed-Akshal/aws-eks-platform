@@ -177,3 +177,12 @@ are configured.
 - Argo Rollouts canary gates for full progressive delivery
 - Slack/PagerDuty CI notifications on apply success/failure
 - `dorny/paths-filter` to plan only the changed environment
+
+## Experiment review
+
+For each [roadmap experiment](ROADMAP.md#cloud-native-learning-path), include
+the ticket, target environment, scoped permissions, version pins, resource cost,
+stop condition and rollback steps. Verify the disabled configuration preserves
+existing resources. Keep offline validation separate from any approved dev run.
+Attach redacted before-and-after measurements and record what recovered.
+Never run a load or fault test from an untrusted PR against a shared endpoint.

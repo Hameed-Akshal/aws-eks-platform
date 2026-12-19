@@ -5,7 +5,12 @@ environment promotion.** Managed with **OpenTofu + Terragrunt**, delivered with 
 and demonstrated by a small three-color application in Amazon ECR.
 
 [Architecture](ARCHITECTURE.md) · [Onboarding](ONBOARDING.md) · [Contributing](CONTRIBUTING.md) ·
-[Tools](tools.md) · [Work tickets](nextsteps.md)
+[Tools](tools.md) · [Work tickets](nextsteps.md) · [Roadmap](ROADMAP.md)
+
+**Planned learning path** — start with Grafana k6, then add Istio and Kiali,
+evaluate Cilium and Hubble, and finish with Chaos Mesh recovery drills.
+The [four experiments](ROADMAP.md#cloud-native-learning-path) are proposals.
+Current deployments keep their existing ingress and networking.
 
 ```text
 Pull request -> plan / security checks -> review -> merge
