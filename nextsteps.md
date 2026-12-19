@@ -2,9 +2,14 @@
 
 Single source of truth for repository implementation, runtime validation, blockers, and deferred decisions.
 
+## Active and blocked
+
+Open work comes first. A merged code change does not close a separate runtime-validation ticket.
+
 | ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
 |---|---|---|---|---|---|---|
-| SEC-001 | `[DONE]` | Critical | `.opencode/server.lock.json`, `.gitignore` | Remove local OpenCode credential material. | Lock file removed; future lock state ignored. | `git ls-files`; `git check-ignore`. |
+| DOC-001 | `[NEXT]` | Medium | `ONBOARDING.md`, `CONTRIBUTING.md` | Keep first-day guidance in Onboarding; centralize operational procedures in Contributing. | Confirm current workflow inputs, triggers, and approval requirements. | Compare documented examples against workflow YAML; check Markdown links. |
+| DATA-004 | `[IN PROGRESS]` | High | Terraform remediation and dev-only S3 pilot | Review the subnet, encryption and parser fixes plus the default-off pilot; activate no controls until approved. | Confirm dev destinations and owners; review a non-production plan before merging. | [PR #6](https://github.com/Hameed-Akshal/aws-eks-platform/pull/6) is open; mock tests passed; 14 findings remain, zero parse errors. |
 | SEC-002 | `[BLOCKED]` | Critical | EKS endpoint, runner network | Dev uses a CIDR-restricted public endpoint; stage/prod remain private-only. | Dev runtime CIDR is documented as `203.0.113.0/26` but must be replaced with a routable approved CIDR; stage/prod require VPC runner with DNS and `eks-private` labels. | `aws eks describe-cluster`; `kubectl get nodes`. |
 | SEC-003 | `[BLOCKED]` | Critical | GitHub IAM/OIDC | Separate plan, apply, ECR, deploy, and destroy roles. | IAM roles and GitHub secrets provisioned; negative permission tests pass. | IAM simulation and workflow runs. |
 | SEC-004 | `[BLOCKED]` | Critical | Helm deployment workflow | Fixed environment mapping, approval gates, digest deployment, Helm-only ownership. | Private runner and GitHub Environments available. | Manual deploy, invalid input rejection, rollback. |
@@ -12,22 +17,14 @@ Single source of truth for repository implementation, runtime validation, blocke
 | SEC-006 | `[BLOCKED]` | High | Kyverno/Cosign | Enforce image signatures, SBOMs, immutable tags, probes, resources, and non-root pods. | Kyverno, private runner, AWS identity, and GitHub Environment available. | `policy-deploy.yml`; admission tests. |
 | SEC-007 | `[BLOCKED]` | High | Grafana/Prometheus ingress | Keep monitoring private until SSO or approved source restrictions exist. | Approved IdP or network access design. | HTTP/authentication tests. |
 | SEC-008 | `[BLOCKED]` | High | EKS access entries | Remove implicit creator admin and verify explicit runtime admin ARNs. | `EKS_ADMIN_ACCESS_ARNS_<ENV>`, private runner, admin identity. | EKS access inspection and auth tests. |
-| SEC-009 | `[DONE]` | High | Kubernetes RBAC | Removed unused manual RBAC templates; access is managed through EKS access entries. | No manual RBAC template ownership remains. | EKS access-entry review. |
 | COST-001 | `[BLOCKED]` | Medium | Dev environment | Reduce dev add-ons and resource footprint. | Private runner and dev plan/apply access. | Plan, pod usage, apply-duration comparison. |
 | SEC-010 | `[BLOCKED]` | Medium | Trivy/tfsec/Checkov/Kyverno | Enforce fixable image/IaC findings with reviewed exceptions. | CI execution and exception ownership. | Vulnerable fixtures, exceptions, admission tests. |
-| SUPPLY-001 | `[DONE]` | High | GitHub Actions/Helm | SHA-pin actions; verify Cosign/SBOM; deploy ECR digests. | Workflow and chart changes implemented. | SHA scan and manual Helm workflow. |
-| SUPPLY-002 | `[DONE]` | High | Dependency workflow | Block high-severity dependency changes. | Dependency review action configured. | `dependency-review.yml`. |
-| CLEAN-001 | `[DONE]` | Medium | Repository structure | Removed unused Argo CD examples/image-updater, manual RBAC templates, and LocalStack harness. | Core Helm/Terraform/security paths retained. | Stale-reference scan and Terraform formatting. |
 | OPS-001 | `[BLOCKED]` | Critical | `runner/linux/`, `.github/private-runner-bootstrap.md`, `runner/linux/ec2-setup.md`, `EKS_PUBLIC_ACCESS_CIDRS_DEV`, WarpBuild | Dev uses public GitHub runners; stage/prod may use EC2 or WarpBuild private Linux runners. | Runtime dev CIDR allowlist; private runner VPC routing, private DNS, tools, scoped IAM, restricted runner group, and labels. | EC2/WarpBuild preflight, dev public tests, and private stage/prod checks. |
 | OPS-002 | `[BLOCKED]` | High | Runtime workflows | Verify EKS, Helm, Kyverno, MSK, Velero, and security services without applying infrastructure. | Private runner, AWS roles, environments, enabled services. | `runtime-verify.yml`, `backup-restore-verify.yml`, `msk-verify.yml`, `security-services-verify.yml`. |
 | OPS-003 | `[BLOCKED]` | High | `12-security-services` | Roll out Config, conformance pack, GuardDuty, and Security Hub stage-first. | Account ownership confirmed; Config bucket/role available. | `security-services-verify.yml`. |
 | DATA-001 | `[BLOCKED]` | High | `11-msk` | Enable and test private MSK TLS/SCRAM connectivity. | `enable_msk`, credentials, sizing, topic/group requirements, private runner. | `msk-verify.yml`. |
 | DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Add tested MSK-compatible credential rotation. | Approved rotation Lambda/service. Review `2027-01-31`; exception `CKV2_AWS_57`. | Rotation and client reconnect test. |
 | DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Add cross-region replication and event notifications. | Approved DR region, replication IAM, and event consumer. Review `2027-01-31`; exceptions `CKV_AWS_144`, `CKV2_AWS_62`. | Replication and notification tests. |
-| PLAN-001 | `[DONE]` | High | `policy/`, Terraform policy workflow | Evaluate machine-readable plans with Conftest. | Rego policies and plan JSON workflow implemented. | `terraform-policy.yml`; uploaded plan artifacts. |
-| OBS-001 | `[DONE]` | Medium | Prometheus/MSK dashboards | Add color-app SLO and generic MSK broker alerts/dashboard. | kube-prometheus-stack and metrics available; topic/group thresholds remain pending. | PrometheusRule and Grafana validation. |
-| SEC-011 | `[DONE]` | High | Secret scanning | Scan repository/history with Gitleaks. | Synthetic examples only; real secrets remain blocking. | `secret-scan.yml`. |
-| SEC-012 | `[DONE]` | High | AWS security services | Add opt-in GuardDuty, Security Hub, AWS Config, and conformance pack module owned by `admin`. | Disabled by default; Config bucket/role created or supplied when enabled. | Offline module validation; private-runner AWS verification pending. |
 
 ## Verification Status
 
@@ -35,7 +32,7 @@ Single source of truth for repository implementation, runtime validation, blocke
 |---|---|
 | Terraform formatting | Passed with `terraform fmt -check -recursive`. |
 | Selected module validation | Passed after provider initialization for VPC, EKS, MSK, and security-services modules. |
-| Checkov | 158 passed; remaining findings are classified in `.checkov-exceptions.md`. |
+| Checkov | Current [PR #6 CI](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50495791861) fails strict Checkov: 14 findings, zero parsing errors. Runtime validation is separate. |
 | Terragrunt plan/apply | Blocked: Terragrunt, private runner, and AWS credentials unavailable locally. |
 | tfsec | Blocked: tool unavailable locally. |
 | Helm runtime validation | Blocked: Helm/private runner/cluster access unavailable locally. |
@@ -64,3 +61,24 @@ Ticket values remain `TBD` until an external tracking ID is provided; no Jira ti
 | Date | Change | Reason |
 |---|---|---|
 | 2026-12-04 | Converted nextsteps to a ticket table | Make status, dependencies, and verification compact and scannable |
+| 2026-12-19 | Split active and completed tickets; backfilled verified GitHub work | Surface next actions without confusing merged code with pending rollout |
+
+## Done
+
+Completed repository or configuration work, with verification and any remaining runtime limits.
+
+| ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
+|---|---|---|---|---|---|---|
+| SEC-001 | `[DONE]` | Critical | `.opencode/server.lock.json`, `.gitignore` | Remove local OpenCode credential material. | Lock file removed; future lock state ignored. | `git ls-files`; `git check-ignore`. |
+| SEC-009 | `[DONE]` | High | Kubernetes RBAC | Removed unused manual RBAC templates; access is managed through EKS access entries. | No manual RBAC template ownership remains. | EKS access-entry review. |
+| SUPPLY-001 | `[DONE]` | High | GitHub Actions/Helm | SHA-pin actions; verify Cosign/SBOM; deploy ECR digests. | Workflow and chart changes implemented. | SHA scan and manual Helm workflow. |
+| SUPPLY-002 | `[DONE]` | High | Dependency workflow | Block high-severity dependency changes. | Dependency review action configured. | `dependency-review.yml`. |
+| CLEAN-001 | `[DONE]` | Medium | Repository structure | Removed unused Argo CD examples/image-updater, manual RBAC templates, and LocalStack harness. | Core Helm/Terraform/security paths retained. | Stale-reference scan and Terraform formatting. |
+| PLAN-001 | `[DONE]` | High | `policy/`, Terraform policy workflow | Evaluate machine-readable plans with Conftest. | Rego policies and plan JSON workflow implemented. | `terraform-policy.yml`; uploaded plan artifacts. |
+| OBS-001 | `[DONE]` | Medium | Prometheus/MSK dashboards | Add color-app SLO and generic MSK broker alerts/dashboard. | kube-prometheus-stack and metrics available; topic/group thresholds remain pending. | PrometheusRule and Grafana validation. |
+| SEC-011 | `[DONE]` | High | Secret scanning | Scan repository/history with Gitleaks. | Synthetic examples only; real secrets remain blocking. | `secret-scan.yml`. |
+| SEC-012 | `[DONE]` | High | AWS security services | Add opt-in GuardDuty, Security Hub, AWS Config, and conformance pack module owned by `admin`. | Disabled by default; Config bucket/role created or supplied when enabled. | Offline module validation; private-runner AWS verification pending. |
+| OPS-004 | `[DONE]` | High | `main` branch protection | Require PRs for changes to `main`; block bypasses, force pushes, and deletion. | Repository rule verified; no change to other branch targets. | [Main PR-only ruleset](https://github.com/Hameed-Akshal/aws-eks-platform/settings/rules/29980745). |
+| CI-001 | `[DONE]` | High | GitHub Actions dependency lock | Fix workflow startup: generate the official lockfile and pin a Trivy release with a resolvable setup dependency. | No pin bypass; official lockfile validation passed for 19 workflows. | [PR #5](https://github.com/Hameed-Akshal/aws-eks-platform/pull/5) merged; live drift execution not verified here. |
+| CI-002 | `[DONE]` | High | Docker and Dependency Review | Refresh and patch the unprivileged NGINX images; restore Dependency Review by enabling the Dependency Graph. | Green image build and scan for all colors; scanner remains blocking. | [PR #5 checks](https://github.com/Hameed-Akshal/aws-eks-platform/pull/5/checks). |
+| CI-003 | `[DONE]` | Medium | PR regression checks | Add the offline Helm digest/tag smoke test; report unchanged Checkov debt on non-Terraform PRs while keeping Terraform-changing PRs and main strict. | Smoke checks and baseline regression tests passed; unresolved Terraform findings remain separate. | [PR #5 CI](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50490600164). |
