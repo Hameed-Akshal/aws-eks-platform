@@ -1,0 +1,34 @@
+{
+  "insights": [
+    {
+      "category": "UPGRADE_READINESS",
+      "kubernetesVersion": "1.36",
+      "name": "Removed Kubernetes API usage",
+      "lastRefreshTime": "2026-12-19T08:00:00Z",
+      "insightStatus": {
+        "status": "ERROR",
+        "reason": "Sample blocker: a client still requests a removed API. Migrate the client and verify usage stops."
+      }
+    },
+    {
+      "category": "UPGRADE_READINESS",
+      "kubernetesVersion": "1.36",
+      "name": "EKS managed add-on compatibility",
+      "lastRefreshTime": "2026-12-19T08:00:00Z",
+      "insightStatus": {
+        "status": "PASSING",
+        "reason": "Sample check: add-ons support the target version."
+      }
+    },
+    {
+      "category": "UPGRADE_READINESS",
+      "kubernetesVersion": "1.36",
+      "name": "Cluster health",
+      "lastRefreshTime": "2026-12-16T08:00:00Z",
+      "insightStatus": {
+        "status": "UNKNOWN",
+        "reason": "Sample check: fresh health data is not available."
+      }
+    }
+  ]
+}
