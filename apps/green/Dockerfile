@@ -1,6 +1,12 @@
 # nginx-unprivileged runs as a non-root user (uid 101) and listens on 8080.
 FROM ghcr.io/nginx/nginx-unprivileged:1.30.9-alpine3.24@sha256:4d4a6da0f8f556d28219a23cf9560936a6c340575989adb5446e56847bf74829
 
+# Patch Alpine packages before the upstream image is rebuilt. Keep the runtime non-root.
+USER root
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'
+USER 101
+
 LABEL org.opencontainers.image.title="green" \
       org.opencontainers.image.description="Color demo app (green)"
 
