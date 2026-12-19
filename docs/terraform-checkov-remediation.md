@@ -3,7 +3,7 @@
 Latest integrated module scan: **14 findings, 0 parsing errors**. The findings
 below apply to existing Terraform configurations. Adding the standalone storage
 integration module does not resolve them: nothing under `terraform/live`
-calls it. Keep the existing Checkov gate strict. Do not merge to clear a
+calls it. The [approved exceptions](../.checkov-exceptions.md) keep these 14 findings visible through January 31, 2027. They do not implement the controls. Do not merge to clear a
 dashboard: changes under `terraform/**` queue the repository's dev apply.
 
 | Check | Scope | Required decision or prerequisite |
