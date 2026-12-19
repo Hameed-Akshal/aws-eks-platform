@@ -23,15 +23,88 @@ resource "aws_s3_bucket_versioning" "velero" {
   }
 }
 
+# Retain the backup key if Velero is later disabled. Deleting it can make backups unreadable.
+resource "aws_kms_key" "velero" {
+  count                   = var.enable_velero && var.storage_kms_key_arn == "" ? 1 : 0
+  description             = "S3 backup encryption for ${var.cluster_name} Velero backups"
+  deletion_window_in_days = 30
+  enable_key_rotation     = true
+  tags                    = var.tags
+
+  # Explicitly delegate control of this key to IAM in our account, as in the
+  # standard AWS KMS key policy. This does not grant access to other accounts.
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid    = "EnableSameAccountIamDelegation"
+      Effect = "Allow"
+      Principal = {
+        AWS = "arn:${data.aws_partition.velero[0].partition}:iam::${data.aws_caller_identity.current.account_id}:root"
+      }
+      Action   = "kms:*"
+      Resource = "*"
+    }]
+  })
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+data "aws_partition" "velero" {
+  count = var.enable_velero ? 1 : 0
+}
+
+data "aws_region" "velero" {
+  count = var.enable_velero ? 1 : 0
+}
+
+locals {
+  velero_kms_key_arn = var.enable_velero ? (
+    var.storage_kms_key_arn != "" ? var.storage_kms_key_arn : one(aws_kms_key.velero[*].arn)
+  ) : null
+}
+
+# Velero's IRSA role may use the backup key through S3 only. S3 Bucket Keys
+# use the bucket ARN as context; older objects can use an object ARN.
+data "aws_iam_policy_document" "velero_kms" {
+  count = var.enable_velero ? 1 : 0
+
+  statement {
+    sid       = "VeleroBackupBucketEncryption"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = [local.velero_kms_key_arn]
+
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["s3.${data.aws_region.velero[0].name}.${data.aws_partition.velero[0].dns_suffix}"]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:EncryptionContext:aws:s3:arn"
+      values   = [aws_s3_bucket.velero[0].arn, "${aws_s3_bucket.velero[0].arn}/backups/*"]
+    }
+  }
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "velero" {
   count  = var.enable_velero ? 1 : 0
   bucket = aws_s3_bucket.velero[0].id
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm     = var.storage_kms_key_arn != "" ? "aws:kms" : "AES256"
-      kms_master_key_id = var.storage_kms_key_arn != "" ? var.storage_kms_key_arn : null
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = local.velero_kms_key_arn
     }
-    bucket_key_enabled = var.storage_kms_key_arn != ""
+    bucket_key_enabled = true
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.storage_kms_key_arn == "" ? true : split(":", var.storage_kms_key_arn)[3] == data.aws_region.velero[0].name
+      error_message = "The existing Velero KMS key must be in the same Region as the backup bucket."
+    }
   }
 }
 
@@ -282,8 +355,8 @@ locals {
 }
 
 module "eks_blueprints_addons" {
-  source  = "aws-ia/eks-blueprints-addons/aws"
-  version = "~> 1.0"
+  # Same commit as the Terraform Registry v1.25.0 artifact.
+  source = "git::https://github.com/aws-ia/terraform-aws-eks-blueprints-addons.git?ref=47c4a913f5a45dc9d43ae537891398814064c9db"
 
   cluster_name      = var.cluster_name
   cluster_endpoint  = var.cluster_endpoint
@@ -314,9 +387,12 @@ module "eks_blueprints_addons" {
 
   # Velero, scoped to its dedicated backup bucket.
   enable_velero = var.enable_velero
-  velero = var.enable_velero ? {
-    s3_backup_location = "arn:aws:s3:::${one(aws_s3_bucket.velero[*].id)}/backups"
-  } : {}
+  velero = {
+    s3_backup_location = var.enable_velero ? (
+      "arn:${data.aws_partition.velero[0].partition}:s3:::${aws_s3_bucket_server_side_encryption_configuration.velero[0].bucket}/backups"
+    ) : ""
+    source_policy_documents = data.aws_iam_policy_document.velero_kms[*].json
+  }
 
   # ExternalDNS, scoped to the resolved hosted-zone ARN.
   enable_external_dns            = var.enable_external_dns
