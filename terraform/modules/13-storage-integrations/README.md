@@ -1,0 +1,13 @@
+# Opt-in S3 storage integrations
+
+This module has **no existing stack caller**. It does not change any current bucket or clear any existing Checkov finding. Its default empty input produces no managed resources or AWS lookups. Define a map of existing source buckets when an approved destination and operator exist. Use source-bucket owner credentials; configured controls verify the active account against the declared source account before creating a resource. The module does not create buckets, keys, roles, policies, routes, or consumers.
+
+| Control | Explicit inputs and prerequisites |
+|---|---|
+| Event notifications | Opt in to the account's default EventBridge bus. Approve the intended consumer and review existing default-bus rules because object-key metadata can reach matching rules. This becomes the sole owner of the bucket notification configuration. Do not use on buckets with existing SNS, SQS, or Lambda rules unless those rules are preserved in a planned migration. |
+| Server access logging | Supply a different approved same-account, same-region SSE-S3 destination and a dedicated prefix ending in a slash. The destination owner must grant only `s3:PutObject` to `logging.s3.amazonaws.com` for the prefix with source account and source bucket ARN conditions. The module checks the destination region; the explicit confirmation covers destination encryption and owner-managed policy. |
+| Cross-region replication | Supply an existing bucket in a confirmed replica region, an existing replica-region KMS key ARN, a source-account S3 replication role ARN and an explicit prefix (empty means all objects). Both buckets must be versioned and the role and bucket/key owners must authorize the approved source and destination prefix with least privilege. The module checks destination region and configures SSE-KMS replication. Delete markers are not copied; older objects need a separately approved backfill. |
+
+This module takes ownership of each opted-in bucket's relevant S3 configuration. Review existing configurations outside Terraform before enabling it. Validate delivery using a non-production object. Review storage, delivery, KMS, replica transfer charges and any organizational data-residency constraints before enabling. Default is intentionally off; having this module in source control is not evidence of compliance for any current bucket.
+
+AWS guides: [EventBridge delivery](https://docs.aws.amazon.com/AmazonS3/latest/userguide/EventBridge.html), [server access logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-server-access-logging.html), and [SSE-KMS replication](https://docs.aws.amazon.com/AmazonS3/latest/userguide/replication-config-for-kms-objects.html).
