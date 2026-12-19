@@ -61,3 +61,8 @@ jobs:
                   raise SystemExit(f'Deployment image mismatch: expected {expected}; got {actual}')
               print('Digest precedence passed' if use_digest else 'Tag fallback passed')
           PY
+
+      - name: Validate the preview namespace and render a CI summary
+        env:
+          PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 .github/scripts/pr_preview.py "$PREVIEW_PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
