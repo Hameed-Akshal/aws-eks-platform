@@ -4,78 +4,78 @@
 version: 'v0.0.3'
 workflows:
     '.github/workflows/app-deploy.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
-        - 'sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
+        - 'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab'
     '.github/workflows/backup-restore-verify.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e'
     '.github/workflows/ci-checks.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'aquasecurity/tfsec-action@b466648d6e39e7c75324f25d83891162a721f2d6'
-        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
-        - 'terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6'
+        - 'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
+        - 'terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337'
     '.github/workflows/dependency-review.yml':
-        - 'actions/dependency-review-action@595b5aeba73380359d98a5e087f648dbb0edce1b'
+        - 'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec'
     '.github/workflows/docker.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
         - 'aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25'
-        - 'aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75'
-        - 'docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349'
-        - 'sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da'
+        - 'aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc'
+        - 'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069'
+        - 'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab'
     '.github/workflows/drift.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
         - 'gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077'
     '.github/workflows/helm.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
-        - 'sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
+        - 'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab'
     '.github/workflows/infracost.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'infracost/actions@d5dd739fb5eae81f31bf09fea5c290186a91964a'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'infracost/actions@57439dfedd082925ec2ea437469312b772518f17'
     '.github/workflows/msk-verify.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
     '.github/workflows/policy-deploy.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e'
     '.github/workflows/policy-syntax.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
     '.github/workflows/pr-deployment-smoke.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
     '.github/workflows/runtime-verify.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
-        - 'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
-        - 'azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
+        - 'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
+        - 'azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e'
     '.github/workflows/secret-scan.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
     '.github/workflows/security-services-verify.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
     '.github/workflows/terraform-policy.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
     '.github/workflows/terragrunt-apply.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
         - 'gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077'
     '.github/workflows/terragrunt-destroy.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
         - 'gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077'
     '.github/workflows/terragrunt-plan.yml':
-        - 'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'
-        - 'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502'
+        - 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+        - 'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739'
         - 'gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077'
 dependencies:
     'actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae':
@@ -88,9 +88,9 @@ dependencies:
         commit: 'sha1-9255dc7a253b0ccc959486e2bca901246202afeb'
         owner_id: 44036562
         repo_id: 215566462
-    'actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683':
-        ref: 'v4.2.2'
-        commit: 'sha1-11bd71901bbe5b1630ceea73d27597364c9af683'
+    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1':
+        ref: 'v7.0.1'
+        commit: 'sha1-3d3c42e5aac5ba805825da76410c181273ba90b1'
         owner_id: 44036562
         repo_id: 197814629
     'actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8':
@@ -98,9 +98,9 @@ dependencies:
         commit: 'sha1-8e8c483db84b4bee98b60c0593521ed34d9990e8'
         owner_id: 44036562
         repo_id: 197814629
-    'actions/dependency-review-action@595b5aeba73380359d98a5e087f648dbb0edce1b':
-        ref: 'v4.7.3'
-        commit: 'sha1-595b5aeba73380359d98a5e087f648dbb0edce1b'
+    'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec':
+        ref: 'v5.0.1'
+        commit: 'sha1-bbc44d14a204704ccc493733616cd1e93a0321ec'
         owner_id: 44036562
         repo_id: 476372928
     'aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514':
@@ -124,39 +124,39 @@ dependencies:
         uses:
             - 'actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae'
             - 'aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514'
-    'aws-actions/amazon-ecr-login@062b18b96a7aff071d4dc91bc00c4c1a7945b076':
-        ref: 'v2.0.1'
-        commit: 'sha1-062b18b96a7aff071d4dc91bc00c4c1a7945b076'
+    'aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47':
+        ref: 'v2.2.1'
+        commit: 'sha1-4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47'
         owner_id: 57468012
         repo_id: 220389860
-    'aws-actions/configure-aws-credentials@e3dd6a429d7300a6a4c196c26e071d42e0343502':
-        ref: 'v4.0.2'
-        commit: 'sha1-e3dd6a429d7300a6a4c196c26e071d42e0343502'
+    'aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739':
+        ref: 'v6.3.3'
+        commit: 'sha1-789683517d297d8e6dae7a179e3ab5483a61a739'
         owner_id: 57468012
         repo_id: 220391287
-    'azure/setup-helm@fe7b79cd5ee1e45176fcad797de68ecaf3ca4814':
-        ref: 'v4.2.0'
-        commit: 'sha1-fe7b79cd5ee1e45176fcad797de68ecaf3ca4814'
+    'azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e':
+        ref: 'v5.1.0'
+        commit: 'sha1-2f5e7bc67f1f9972ab16657bb795f36d8f04de0e'
         owner_id: 6844498
         repo_id: 210310251
-    'azure/setup-kubectl@3e0aec4d80787158d308d7b364cb1b702e7feb7f':
-        ref: 'v4.0.0'
-        commit: 'sha1-3e0aec4d80787158d308d7b364cb1b702e7feb7f'
+    'azure/setup-kubectl@bda439f5f36b99b262ebdcd3613869bddb064c8e':
+        ref: 'v5.2.0'
+        commit: 'sha1-bda439f5f36b99b262ebdcd3613869bddb064c8e'
         owner_id: 6844498
         repo_id: 206293378
-    'docker/build-push-action@4f58ea79222b3b9dc2c8bbdd6debcef730109a75':
-        ref: 'v6.9.0'
-        commit: 'sha1-4f58ea79222b3b9dc2c8bbdd6debcef730109a75'
+    'docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc':
+        ref: 'v7.4.0'
+        commit: 'sha1-c3c9e263c25d99ce0380d002d59b67737d91b0dc'
         owner_id: 5429470
         repo_id: 241092383
-    'docker/setup-buildx-action@c47758b77c9736f4b2ef4073d4d51994fabfe349':
-        ref: 'v3.7.1'
-        commit: 'sha1-c47758b77c9736f4b2ef4073d4d51994fabfe349'
+    'docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069':
+        ref: 'v4.4.1'
+        commit: 'sha1-f87e5991a6d7451dcb8d9637bfbc97413f497069'
         owner_id: 5429470
         repo_id: 288485773
-    'gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7':
-        ref: 'v2.3.9'
-        commit: 'sha1-ff98106e4c7b2bc287b24eaf42907196329070c7'
+    'gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e':
+        ref: 'v3.0.0'
+        commit: 'sha1-e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e'
         owner_id: 90395851
         repo_id: 242854909
     'gruntwork-io/terragrunt-action@8c1d96b76d445fd2e41475a3f0b63dcd1d9cc077':
@@ -166,9 +166,9 @@ dependencies:
         repo_id: 650992015
         uses:
             - 'jdx/mise-action@c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4'
-    'infracost/actions@d5dd739fb5eae81f31bf09fea5c290186a91964a':
-        ref: 'v3.0.0'
-        commit: 'sha1-d5dd739fb5eae81f31bf09fea5c290186a91964a'
+    'infracost/actions@57439dfedd082925ec2ea437469312b772518f17':
+        ref: 'v5.0.2'
+        commit: 'sha1-57439dfedd082925ec2ea437469312b772518f17'
         owner_id: 68374653
         repo_id: 427451415
     'jdx/mise-action@c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4':
@@ -176,13 +176,13 @@ dependencies:
         commit: 'sha1-c1ecc8f748cd28cdeabf76dab3cccde4ce692fe4'
         owner_id: 216188
         repo_id: 738284564
-    'sigstore/cosign-installer@dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da':
-        ref: 'v3.7.0'
-        commit: 'sha1-dc72c7d5c4d10cd6bcb8cf6e3fd625a9e5e537da'
+    'sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab':
+        ref: 'v4.1.4'
+        commit: 'sha1-881c63bd87e38389154debd8331404ce7ca8a3ab'
         owner_id: 71096353
         repo_id: 351211695
-    'terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6':
-        ref: 'v4.1.1'
-        commit: 'sha1-90f302c255ef959cbfb4bd10581afecdb7ece3e6'
+    'terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337':
+        ref: 'v6.3.2'
+        commit: 'sha1-6ffdbaa3be476b3431f7275c26966ef32ff60337'
         owner_id: 54197850
         repo_id: 281705852
