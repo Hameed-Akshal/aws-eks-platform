@@ -13,7 +13,7 @@ variables {
   vpc_cidr           = "10.0.0.0/16"
   private_subnet_ids = ["subnet-12345678", "subnet-87654321"]
   scram_username     = "example"
-  scram_password     = "mock-only"
+  scram_password     = uuid()
 }
 
 run "rotation_off_by_default" {

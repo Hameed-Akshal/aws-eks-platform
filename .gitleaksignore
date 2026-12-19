@@ -1,0 +1,2 @@
+# PR 6 historical mock-only Terraform test literal. No deployed credential.
+bed6daa65397471a66a9f474978d8489c7771cf7:terraform/modules/11-msk/tests/rotation.tftest.hcl:hashicorp-tf-password:16
