@@ -40,7 +40,8 @@ jobs:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - id: terraform-checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -62,8 +63,10 @@ jobs:
         with:
           working_directory: terraform
           soft_fail: false
+          github_token: ${{ github.token }}
 
       - name: Checkov
+        if: ${{ !cancelled() && steps.terraform-checkout.outcome == 'success' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
