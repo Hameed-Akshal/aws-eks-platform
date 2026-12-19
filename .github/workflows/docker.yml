@@ -57,13 +57,13 @@ jobs:
           fi
 
       - name: Scan image (Trivy)
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ matrix.folder }}:ci
           format: table
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          ignorefile: .trivyignore
+          trivyignores: .trivyignore
           exit-code: "1" # block fixable high/critical findings; unfixed remain excluded
 
   release:
@@ -121,7 +121,7 @@ jobs:
           cosign sign --yes "${{ steps.img.outputs.image }}@${{ steps.push.outputs.digest }}"
 
       - name: Generate SBOM (Trivy, SPDX)
-        uses: aquasecurity/trivy-action@915b19bbe73b92a6cf82a1bc12b087c9a19a5fe2 # v0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.img.outputs.image }}@${{ steps.push.outputs.digest }}
           format: spdx-json
