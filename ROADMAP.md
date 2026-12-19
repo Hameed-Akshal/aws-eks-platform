@@ -5,6 +5,8 @@ design decisions, external dependencies, or org buy-in). The bounded security/re
 baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl` toggles.
 
 ## Resilience / DR
+
+- **EKS upgrade readiness:** [sample report and read-only export workflow](docs/eks-upgrade-readiness.md). Live dev integration remains a follow-up.
 - Second-region **disaster recovery** + Route53 failover; cross-region state/backup replication.
 - **Cluster upgrade strategy**: blue/green node rotation, surge upgrades, tested rollback.
 - Dedicated **system vs application node pools** (taints/tolerations), Bottlerocket OS.

@@ -1,6 +1,7 @@
 name: PR deployment smoke
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
 
@@ -13,6 +14,7 @@ concurrency:
 
 jobs:
   helm-image-contract:
+    if: github.event_name == 'pull_request'
     name: Helm image contract (offline render)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -66,3 +68,20 @@ jobs:
         env:
           PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 .github/scripts/pr_preview.py "$PREVIEW_PR_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
+  eks-upgrade-readiness-sample:
+    name: EKS upgrade readiness (sample data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test readiness classification
+        run: python3 -m unittest discover -s tools/eks-readiness
+      - name: Write sample report
+        run: |
+          python3 tools/eks-readiness/report.py \
+            --cluster tools/eks-readiness/sample-cluster.json \
+            --insights tools/eks-readiness/sample-insights.json \
+            --target 1.36 --sample --as-of 2026-12-19T12:00:00Z >> "$GITHUB_STEP_SUMMARY"
