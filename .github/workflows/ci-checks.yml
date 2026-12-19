@@ -36,9 +36,14 @@ jobs:
 
   terraform-lint:
     name: Terraform lint & security
+    # Branch pushes are validated by the PR run; main always scans strictly.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: terraform fmt
         run: |
@@ -59,9 +64,14 @@ jobs:
           soft_fail: false
 
       - name: Checkov
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          python -m pip install --quiet checkov
-          checkov -d terraform --quiet --compact
+          set -euo pipefail
+          venv="$RUNNER_TEMP/checkov"
+          python3 -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check --quiet "checkov==3.4.15"
+          CHECKOV="$venv/bin/checkov" "$venv/bin/python" .github/scripts/checkov_gate.py
 
   manifests:
     name: Helm & manifest validation
