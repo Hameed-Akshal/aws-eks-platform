@@ -1,0 +1,89 @@
+rule_files:
+  - color-app.rules.yml
+evaluation_interval: 1m
+tests:
+  - name: healthy
+    interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="200"}'
+        values: '0+1000x430'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetSlowBurn
+        exp_alerts: []
+  - name: high_errors
+    interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="200"}'
+        values: '0+980x430'
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="503"}'
+        values: '0+20x430'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetFastBurn
+        exp_alerts:
+          - exp_labels:
+              service: color-app
+              severity: critical
+            exp_annotations:
+              summary: Color app availability error budget is burning fast
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetSlowBurn
+        exp_alerts:
+          - exp_labels:
+              service: color-app
+              severity: warning
+            exp_annotations:
+              summary: Color app availability error budget is burning steadily
+  - name: steady_errors
+    interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="200"}'
+        values: '0+990x430'
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="503"}'
+        values: '0+10x430'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetSlowBurn
+        exp_alerts:
+          - exp_labels:
+              service: color-app
+              severity: warning
+            exp_annotations:
+              summary: Color app availability error budget is burning steadily
+  - name: zero_traffic
+    interval: 1m
+    input_series:
+      - series: 'nginx_ingress_controller_requests{namespace="color-app",status="200"}'
+        values: '0+0x430'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetSlowBurn
+        exp_alerts: []
+    promql_expr_test:
+      - eval_time: 7h
+        expr: color_app:slo:error_budget_remaining_ratio_30d
+        exp_samples: []
+  - name: no_data
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetFastBurn
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: ColorAppErrorBudgetSlowBurn
+        exp_alerts: []
+    promql_expr_test:
+      - eval_time: 7h
+        expr: color_app:slo:error_budget_remaining_ratio_30d
+        exp_samples: []

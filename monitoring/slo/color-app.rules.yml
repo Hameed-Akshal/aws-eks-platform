@@ -1,0 +1,59 @@
+groups:
+  - name: color-app.availability
+    interval: 1m
+    rules:
+      - record: color_app:slo:error_ratio_5m
+        expr: |
+          (
+            sum(increase(nginx_ingress_controller_requests{namespace="color-app",status=~"5.."}[5m]))
+            or (0 * sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[5m])))
+          )
+          / (sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[5m])) > 0)
+      - record: color_app:slo:error_ratio_30m
+        expr: |
+          (
+            sum(increase(nginx_ingress_controller_requests{namespace="color-app",status=~"5.."}[30m]))
+            or (0 * sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[30m])))
+          )
+          / (sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[30m])) > 0)
+      - record: color_app:slo:error_ratio_1h
+        expr: |
+          (
+            sum(increase(nginx_ingress_controller_requests{namespace="color-app",status=~"5.."}[1h]))
+            or (0 * sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[1h])))
+          )
+          / (sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[1h])) > 0)
+      - record: color_app:slo:error_ratio_6h
+        expr: |
+          (
+            sum(increase(nginx_ingress_controller_requests{namespace="color-app",status=~"5.."}[6h]))
+            or (0 * sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[6h])))
+          )
+          / (sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[6h])) > 0)
+      - record: color_app:slo:error_ratio_30d
+        expr: |
+          (
+            sum(increase(nginx_ingress_controller_requests{namespace="color-app",status=~"5.."}[30d]))
+            or (0 * sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[30d])))
+          )
+          / (sum(increase(nginx_ingress_controller_requests{namespace="color-app"}[30d])) > 0)
+      - record: color_app:slo:error_budget_remaining_ratio_30d
+        expr: 1 - (color_app:slo:error_ratio_30d / 0.001)
+      - alert: ColorAppErrorBudgetFastBurn
+        expr: |
+          (color_app:slo:error_ratio_5m > 14.4 * 0.001)
+          and (color_app:slo:error_ratio_1h > 14.4 * 0.001)
+        labels:
+          service: color-app
+          severity: critical
+        annotations:
+          summary: Color app availability error budget is burning fast
+      - alert: ColorAppErrorBudgetSlowBurn
+        expr: |
+          (color_app:slo:error_ratio_30m > 6 * 0.001)
+          and (color_app:slo:error_ratio_6h > 6 * 0.001)
+        labels:
+          service: color-app
+          severity: warning
+        annotations:
+          summary: Color app availability error budget is burning steadily
