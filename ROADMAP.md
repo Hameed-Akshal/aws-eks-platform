@@ -34,7 +34,7 @@ baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl`
 
 ## Delivery / platform engineering
 - Full **GitOps**: app-of-apps + **ApplicationSets** per environment remains future work.
-- **Preview environments per PR** (ephemeral namespaces).
+- **Preview environments per PR** (ephemeral namespaces). Phase 1 is the [offline render contract](docs/pr-review-environments.md); live dev rollout and cleanup are not enabled.
 - **Backstage** internal developer portal + software templates.
 - **Crossplane** for self-service infrastructure from Kubernetes.
 - Developer namespaces with `ResourceQuota` / `LimitRange` and golden-path charts.
