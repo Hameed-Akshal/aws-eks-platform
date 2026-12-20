@@ -19,7 +19,7 @@ locals {
   lock_table   = "tf-locks-${local.account_id}"
 }
 
-remote_state "s3" {
+remote_state {
   backend = "s3"
 
   generate = {

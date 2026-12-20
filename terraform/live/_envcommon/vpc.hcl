@@ -10,7 +10,7 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/01-vpc"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/01-vpc"
 }
 
 inputs = {

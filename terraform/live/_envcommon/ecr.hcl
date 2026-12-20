@@ -9,7 +9,7 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/08-ecr"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/08-ecr"
 }
 
 inputs = {

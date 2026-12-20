@@ -9,13 +9,13 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/11-msk"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/11-msk"
 }
 
 skip = !lookup(local.env, "enable_msk", false)
 
 dependency "vpc" {
-  config_path = "../vpc"
+  config_path = "${get_original_terragrunt_dir()}/../vpc"
 
   mock_outputs = {
     vpc_id             = "vpc-mock"

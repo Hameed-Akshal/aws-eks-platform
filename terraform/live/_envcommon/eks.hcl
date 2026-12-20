@@ -12,11 +12,16 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/02-eks"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/02-eks"
+
+  before_hook "validate_public_access" {
+    commands = ["plan", "apply"]
+    execute  = ["bash", "-c", "test -z '${local.public_access_error}' || (echo '${local.public_access_error}' >&2; exit 1)"]
+  }
 }
 
 dependency "vpc" {
-  config_path = "../vpc"
+  config_path = "${get_original_terragrunt_dir()}/../vpc"
 
   mock_outputs = {
     private_subnet_ids = ["subnet-mock-a", "subnet-mock-b"]
@@ -35,11 +40,4 @@ inputs = {
   public_access_cidrs     = local.public_access_cidrs
   enabled_log_types       = local.env.cluster_enabled_log_types
   tags                    = local.tags
-}
-
-terraform {
-  before_hook "validate_public_access" {
-    commands = ["plan", "apply"]
-    execute  = ["bash", "-c", "test -z '${local.public_access_error}' || (echo '${local.public_access_error}' >&2; exit 1)"]
-  }
 }

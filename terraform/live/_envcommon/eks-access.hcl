@@ -13,11 +13,11 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/04-eks-access"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/04-eks-access"
 }
 
 dependency "eks" {
-  config_path                             = "../eks"
+  config_path                             = "${get_original_terragrunt_dir()}/../eks"
   mock_outputs                            = {
     cluster_name = "${local.env.environment}-${local.env.eks_name}"
     cluster_arn  = "arn:aws:eks:${local.env.region}:000000000000:cluster/mock"
