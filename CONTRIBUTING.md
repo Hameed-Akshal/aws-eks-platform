@@ -83,7 +83,8 @@ gh workflow run drift.yml                                                     # 
 | `policy-syntax` | PR `policy/**` | validate Conftest Terraform plan policies |
 | `terraform-policy` | manual on `…1438 tokens truncated…count in manifests/values. Push the SHA tag first. |
 | ServiceMonitor/PrometheusRule not scraped | kube-prometheus-stack not installed, or label/namespace mismatch (we set `ruleSelectorNilUsesHelmValues=false`). |
-| Grafana has no Loki/Tempo data | Set `enable_grafana_observability_datasources=true` and ensure Loki/Tempo are up in the `observability` namespace. |
+| Grafana shows no logs | Check the selected time range and Loki data source. Verify the pod emitted a marker and a log forwarder sent it to Loki. See the [logging guide](docs/logging-backends.md). |
+| Grafana shows no traces | Check Tempo, the Grafana data source, application instrumentation and the collector trace pipeline. |
 | Karpenter not launching nodes | Check subnet/SG `karpenter.sh/discovery` tags and the NodePool/EC2NodeClass in the `autoscaler` unit. |
 | Alertmanager not notifying | `enable_alertmanager_routing=true` and the relevant `*_URL`/`*_KEY` env var exported at apply time. |
 | `terraform apply` rejects EKS version | The pinned `eks_version` isn't offered in the region; bump/lower it in `env.hcl`. |
@@ -186,3 +187,12 @@ stop condition and rollback steps. Verify the disabled configuration preserves
 existing resources. Keep offline validation separate from any approved dev run.
 Attach redacted before-and-after measurements and record what recovered.
 Never run a load or fault test from an untrusted PR against a shared endpoint.
+
+## Reviewing a logging change
+
+Read the [current and proposed settings](docs/logging-backends.md#environment-plan)
+first. In a future implementation PR, render every backend mode and reject
+unknown values. Review the plan for bucket, volume or key deletion. Check that
+disabling Loki preserves Tempo access and removes only Loki-specific alerts.
+Test with synthetic records, redact samples before sharing and attach the
+stage comparison and rollback evidence before proposing a production switch.

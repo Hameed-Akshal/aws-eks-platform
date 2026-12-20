@@ -34,9 +34,21 @@ requires an isolated target and a named operator before live execution.
 | Ticket | Status | Deliverable | Acceptance evidence |
 |---|---|---|---|
 | LAB-001 | Planned | Grafana k6 baseline | Repeatable per-color checks, rate cap and latency/error summary. |
+| LOG-001 | Planned | [Loki and Elastic trial](docs/logging-backends.md) | Four modes validated, equivalent events measured and rollback demonstrated. |
 | LAB-002 | Planned | Istio and Kiali sandbox | Verified mTLS, measured traffic split and successful route rollback. |
 | LAB-003 | Planned | Cilium and Hubble trial | Reviewed VPC CNI design, DNS checks and both allowed and denied flows. |
 | LAB-004 | Planned | Chaos Mesh recovery drill | Bounded single-replica fault, alert timeline and full recovery. |
+
+### LOG-001 implementation sequence
+
+1. Map existing log collection and CloudWatch ownership. Add selector validation
+   and verify that existing environments plan no changes when it is omitted.
+2. Define the ECK operator, Elasticsearch storage, Kibana access and snapshot
+   restore. Add Logstash only for transformations the collector cannot handle.
+3. Route sanitized logs with Fluent Bit. Test all four modes, destination
+   failure and independent Tempo access. Preserve existing storage on switches.
+4. Run the [stage comparison](docs/logging-backends.md#how-to-compare-in-stage)
+   and record the production decision separately from the implementation PR.
 
 ## Verification Status
 

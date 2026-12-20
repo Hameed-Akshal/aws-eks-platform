@@ -19,3 +19,10 @@ For [Istio and Kiali](../ROADMAP.md#cloud-native-learning-path), trace the three
 [color-app.yaml](color-app.yaml). Check response content for each color before
 testing a weighted route. Keep experimental routes in the lab namespace
 and leave the Helm-managed ingress unchanged.
+
+## Following a container log
+
+Use the color app as the source for the [logging exercise](../docs/logging-backends.md).
+Start by identifying the pod, container and timestamp. The proposed collector
+would attach namespace and workload metadata before routing the line.
+Adding a Service or an Ingress alone does not ship container logs.

@@ -13,6 +13,19 @@ making changes. Read this first, then dip into the others as needed.
 
 ---
 
+## Finding the right monitoring tool
+
+| Question | Start here |
+|---|---|
+| How many requests failed? | Prometheus metrics in Grafana |
+| What did a pod write when it failed? | Grafana Explore and Loki, where logs are being delivered |
+| Where did one request spend its time? | Tempo, if the service emits traces |
+| How would I find an ID across many services? | The proposed Elastic and Kibana exercise |
+
+Follow [one example log line](docs/logging-backends.md#what-happens-to-one-log-line)
+before changing any settings. A dashboard can exist even when no collector
+sends logs to it.
+
 ## 1. The 60-second mental model
 
 This repo builds and runs an **Amazon EKS (Kubernetes) platform** on AWS, plus a tiny

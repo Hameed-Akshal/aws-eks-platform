@@ -136,3 +136,69 @@ a bounded fault only after the baseline is recorded.
 
 Keep the existing Helm release and ingress independent. Test CNI changes in a
 separate cluster because a namespace cannot isolate changes to node networking.
+
+## Application logging
+
+### What is configured today
+
+[Module 10](terraform/modules/10-observability/main.tf) defines Loki with S3
+storage and optional dashboards. The [OpenTelemetry configuration](terraform/modules/10-observability/values/otel-collector.yaml.tftpl)
+exports **traces** to Tempo. It does not define a pod-log pipeline to Loki.
+[Module 05](terraform/modules/05-addons/main.tf) also declares the Amazon
+CloudWatch Observability add-on. Verify actual collection and permissions in
+each cluster before adding a forwarder.
+
+### Proposed Loki architecture
+
+Use this route when the team usually begins with a service and time window.
+Fluent Bit would read container logs on each node. Grafana queries Loki and
+Loki reads its stored data from S3.
+
+```mermaid
+flowchart LR
+  Pods[Pod logs] --> F[Fluent Bit]
+  F -->|Redacted events| L[Loki]
+  L -->|Store log data| S[(Amazon S3)]
+  G[Grafana Explore] -->|LogQL query| L
+```
+
+### Proposed Elastic architecture
+
+Use this route when searching mapped fields across services is the priority.
+Elastic Cloud on Kubernetes (ECK) would manage Elasticsearch and Kibana.
+Logstash is an optional processing step. Choose one ingestion path per event.
+The dashed lines show operator management, separate from log delivery.
+
+```mermaid
+flowchart LR
+  P[Pod logs] --> F[Fluent Bit]
+  F -->|Simple JSON| E[Elasticsearch]
+  F -->|Needs processing| LS[Logstash]
+  LS --> E
+  E --> V[(Persistent volumes)]
+  E -->|Snapshots| S[(Amazon S3)]
+  K[Kibana Discover] -->|Search| E
+  O[ECK operator] -.-> E
+  O -.-> K
+```
+
+### Proposed stage comparison
+
+In `both` mode, collect and redact once. Assign separate output queues, retry
+limits and monitoring to each destination. Test shared memory and disk limits
+because a stalled output can still affect the other path.
+
+```mermaid
+flowchart LR
+  A[Same test events] --> B[Fluent Bit]
+  B --> C[Loki output]
+  B --> D[Elastic output]
+  C --> L[Loki]
+  D --> E[Elasticsearch]
+  G[Grafana] --> L
+  K[Kibana] --> E
+```
+
+[Choose a backend and compare results](docs/logging-backends.md).
+The selector would change application log routing only. Metrics and traces
+retain their existing lifecycle.
