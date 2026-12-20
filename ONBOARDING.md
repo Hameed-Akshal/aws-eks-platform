@@ -20,7 +20,7 @@ making changes. Read this first, then dip into the others as needed.
 | How many requests failed? | Prometheus metrics in Grafana |
 | What did a pod write when it failed? | Grafana Explore and Loki, where logs are being delivered |
 | Where did one request spend its time? | Tempo, if the service emits traces |
-| How would I find an ID across many services? | The proposed Elastic and Kibana exercise |
+| How would I find an ID across many services? | Kibana Discover in the Elastic stack |
 
 Follow [one example log line](docs/logging-backends.md#what-happens-to-one-log-line)
 before changing any settings. A dashboard can exist even when no collector
@@ -327,7 +327,8 @@ flowchart TB
 
 ## Practice with the color app
 
-Start with [LAB-001](ROADMAP.md#cloud-native-learning-path). Trace
+For the logging lab, start with the [environment table](docs/logging-backends.md#environment-plan)
+and compare the same event in Grafana and Kibana. For load testing, start with [LAB-001](ROADMAP.md#cloud-native-learning-path). Trace
 `/green/index.html` from the Helm ingress to its Service and pod. Repeat for
 red and yellow. Write down which response content proves each route is correct.
 Then sketch where k6 would measure latency, Kiali would show a service edge

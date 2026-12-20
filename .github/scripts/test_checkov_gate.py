@@ -1,4 +1,6 @@
 from collections import Counter
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -23,3 +25,20 @@ class StrictGateTests(TestCase):
 
     def test_clean_scan_passes(self):
         self.assertEqual(self.run_gate(Counter(), Counter()), 0)
+
+    def test_missing_helm_results_block_even_if_terraform_passes(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ("stack", "agent"):
+                chart = root / "modules" / name / "chart"
+                chart.mkdir(parents=True)
+                (chart / "Chart.yaml").touch()
+            reports = [{"check_type": "terraform"}]
+            with self.assertRaisesRegex(RuntimeError, "modules/agent/chart"):
+                checkov_gate.verify_chart_coverage(root, reports)
+            results = {"passed_checks": [{"file_path": "/modules/agent/chart/templates/agent.yaml"}]}
+            reports.append({"check_type": "helm", "results": results})
+            with self.assertRaisesRegex(RuntimeError, "modules/stack/chart"):
+                checkov_gate.verify_chart_coverage(root, reports)
+            results["failed_checks"] = [{"file_path": "/modules/stack/chart/stack/templates/job.yaml"}]
+            checkov_gate.verify_chart_coverage(root, reports)

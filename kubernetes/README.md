@@ -23,6 +23,6 @@ and leave the Helm-managed ingress unchanged.
 ## Following a container log
 
 Use the color app as the source for the [logging exercise](../docs/logging-backends.md).
-Start by identifying the pod, container and timestamp. The proposed collector
-would attach namespace and workload metadata before routing the line.
+Start by identifying the pod, container and timestamp. The Fluent Bit collector
+attaches namespace and workload metadata before routing the line.
 Adding a Service or an Ingress alone does not ship container logs.

@@ -1,0 +1,138 @@
+{{- if .Values.monitor }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  namespace: elastic-logs
+  name: platform-elastic-exporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: platform-elastic-exporter}
+  template:
+    metadata:
+      labels: {app: platform-elastic-exporter}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: prepare-config
+          image: docker.io/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: login, mountPath: /login, readOnly: true}
+            - {name: runtime, mountPath: /runtime}
+          command: ["python3", "-IB", "-c"]
+          args:
+            - |
+              import os
+              from pathlib import Path
+              os.umask(0o077)
+              login_dir = Path("/login")
+              user, password = ((login_dir / key).read_text() for key in ("username", "password"))
+              if not user or not password:
+                  raise SystemExit("Empty Elasticsearch credentials")
+              from urllib.parse import quote
+              login = quote(user, safe="") + ":" + quote(password, safe="")
+              Path("/runtime/exporter.args").write_text(
+                  "--es.uri=https://" + login + "@platform-es-http.elastic-logs.svc:9200" + chr(10))
+      containers:
+        - name: exporter
+          image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.11.0@sha256:a056739b095df4baaa076f0b31321394233da9a240eeada2623d1b028b7ee7a6
+          imagePullPolicy: Always
+          args:
+            # Kingpin expands this file inside the exporter, keeping the URI out of argv.
+            - "@/runtime/exporter.args"
+            - --es.ca=/certs/tls.crt
+            - --es.all
+          ports:
+            - {name: metrics, containerPort: 9114}
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          readinessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - {name: runtime, mountPath: /runtime, readOnly: true}
+            - {name: certificates, mountPath: /certs, readOnly: true}
+      volumes:
+        - name: login
+          secret:
+            secretName: platform-metrics
+            defaultMode: 0440
+            items:
+              - {key: username, path: username}
+              - {key: password, path: password}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: certificates
+          secret: {secretName: platform-es-http-certs-public}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  namespace: elastic-logs
+  name: platform-elastic-exporter
+  labels: {app: platform-elastic-exporter}
+spec:
+  selector: {app: platform-elastic-exporter}
+  ports:
+    - {name: metrics, port: 9114, targetPort: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  namespace: elastic-logs
+  name: platform-elastic-exporter
+  labels: {release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {app: platform-elastic-exporter}
+  endpoints:
+    - port: metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-elastic-exporter
+  namespace: elastic-logs
+spec:
+  podSelector:
+    matchLabels:
+      app: platform-elastic-exporter
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-prometheus-stack
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - {protocol: TCP, port: 9114}
+{{- end }}

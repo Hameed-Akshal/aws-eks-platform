@@ -1,0 +1,130 @@
+{{- if not .Values.storageClass }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: platform-elastic-gp3
+provisioner: ebs.csi.aws.com
+parameters:
+  type: gp3
+  encrypted: "true"
+allowVolumeExpansion: true
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+---
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  namespace: elastic-logs
+  name: platform-log-roles
+stringData:
+  roles.yml: |
+    platform_writer:
+      cluster: ["monitor"]
+      indices:
+        - names: ["logstash-platform-*"]
+          privileges: ["auto_configure", "create_doc"]
+    platform_metrics:
+      cluster: ["monitor"]
+    platform_lifecycle:
+      indices:
+        - names: ["logstash-platform-*"]
+          privileges: ["manage"]
+      cluster: ["manage_ilm", "manage_index_templates"{{ if .Values.snapshot }}, "manage_slm", "manage"{{ end }}]
+---
+{{- if .Values.snapshot }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  namespace: elastic-logs
+  name: platform-snapshots
+automountServiceAccountToken: false
+---
+{{- end }}
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  namespace: elastic-logs
+  name: platform
+spec:
+  version: {{ .Chart.AppVersion | quote }}
+  volumeClaimDeletePolicy: DeleteOnScaledownOnly
+  auth:
+    roles:
+      - secretName: platform-log-roles
+    fileRealm:
+      - secretName: platform-lifecycle
+      {{- if .Values.monitor }}
+      - secretName: platform-metrics
+      {{- end }}
+      {{- if not .Values.logstash }}
+      - secretName: platform-writer
+      {{- end }}
+  nodeSets:
+    - name: data
+      count: {{ .Values.nodes }}
+      config:
+        node.store.allow_mmap: false
+        {{- if .Values.snapshot }}
+        s3.client.default.region: {{ .Values.snapshot.region | quote }}
+        {{- end }}
+      podTemplate:
+        spec:
+          {{- if .Values.snapshot }}
+          serviceAccountName: platform-snapshots
+          volumes:
+            - name: sts
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: sts.amazonaws.com
+                      expirationSeconds: 3600
+                      path: token
+          {{- end }}
+          containers:
+            - name: elasticsearch
+              resources:
+                requests: {cpu: 500m, memory: 2Gi}
+                limits: {cpu: "2", memory: 2Gi}
+              {{- if .Values.snapshot }}
+              env:
+                - name: AWS_ROLE_ARN
+                  value: {{ .Values.snapshot.role_arn | quote }}
+                - name: AWS_WEB_IDENTITY_TOKEN_FILE
+                  value: /usr/share/elasticsearch/config/repository-s3/token
+              volumeMounts:
+                - name: sts
+                  mountPath: /usr/share/elasticsearch/config/repository-s3
+                  readOnly: true
+              {{- end }}
+      volumeClaimTemplates:
+        - metadata:
+            name: elasticsearch-data
+          spec:
+            accessModes: [ReadWriteOnce]
+            storageClassName: {{ default "platform-elastic-gp3" .Values.storageClass | quote }}
+            resources:
+              requests:
+                storage: "{{ .Values.volumeGiB }}Gi"
+---
+apiVersion: kibana.k8s.elastic.co/v1
+kind: Kibana
+metadata:
+  namespace: elastic-logs
+  name: platform
+spec:
+  version: {{ .Chart.AppVersion | quote }}
+  count: 1
+  elasticsearchRef:
+    name: platform
+  http:
+    service:
+      spec:
+        type: ClusterIP
+  podTemplate:
+    spec:
+      containers:
+        - name: kibana
+          resources:
+            requests: {cpu: 200m, memory: 1Gi}
+            limits: {cpu: "1", memory: 1Gi}

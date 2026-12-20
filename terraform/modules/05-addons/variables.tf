@@ -232,3 +232,12 @@ variable "grafana_sso_allowed_domains" {
   type    = string
   default = ""
 }
+
+variable "grafana_loki_enabled" {
+  type    = bool
+  default = true
+}
+variable "grafana_tempo_enabled" {
+  type    = bool
+  default = true
+}

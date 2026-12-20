@@ -98,7 +98,14 @@ locals {
   grafana_sso_api_url   = ""
 
   # Loki/Tempo/OTel and log alerting are validated in stage/prod.
-  enable_loki                     = false
+  # Application logs. Check CloudWatch collection before enabling a second agent.
+  logging_backend = "none"
+  enable_log_forwarding = true
+  retain_loki_storage = false
+  elastic_nodes = 1
+  elastic_volume_gib = 20
+  elastic_retention_days = 7
+  enable_logstash = false
   enable_tempo                    = false
   enable_otel_collector           = false
   enable_observability_dashboards = false

@@ -19,9 +19,23 @@ def terraform_tree(ref):
         return None
 
 
+def verify_chart_coverage(directory, reports):
+    """A missing Helm binary or render failure can silently omit an entire chart."""
+    expected = {chart.parent.relative_to(directory).as_posix()
+                for chart in directory.glob("modules/*/chart/Chart.yaml")}
+    checked = {item["file_path"].lstrip("/")
+               for report in reports if report.get("check_type") == "helm"
+               for key in ("passed_checks", "failed_checks")
+               for item in report["results"].get(key, [])}
+    missing = sorted(chart for chart in expected
+                     if not any(path.startswith(chart + "/") for path in checked))
+    if missing:
+        raise RuntimeError("Checkov did not evaluate Helm charts: " + ", ".join(missing))
+
+
 def scan(directory, checkov):
     process = subprocess.run(
-        [checkov, "-d", str(directory), "--quiet", "--compact", "--output", "json"],
+        [checkov, "-d", str(directory), "--compact", "--output", "json"],
         cwd=directory, stdout=subprocess.PIPE, text=True, check=False, timeout=240,
     )
     if process.returncode not in (0, 1):
@@ -30,6 +44,7 @@ def scan(directory, checkov):
     reports = loaded if isinstance(loaded, list) else [loaded]
     if not reports or not any(report.get("check_type") == "terraform" for report in reports):
         raise RuntimeError("Checkov did not report a Terraform scan")
+    verify_chart_coverage(directory, reports)
     findings = Counter()
     parsing_errors = Counter()
     scanned = 0

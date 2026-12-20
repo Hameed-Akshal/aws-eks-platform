@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  namespace: elastic-logs
+  name: platform-forwarder
+spec:
+  selector:
+    matchLabels: {app: platform-forwarder}
+  template:
+    metadata:
+      labels: {app: platform-forwarder}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/os: linux}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      {{- if and .Values.elastic (not .Values.logstash) }}
+      initContainers:
+        - name: prepare-config
+          image: docker.io/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: login, mountPath: /login, readOnly: true}
+            - {name: runtime, mountPath: /runtime}
+            - {name: config, mountPath: /config, readOnly: true}
+          command: ["python3", "-IB", "-c"]
+          args:
+            - |
+              import os
+              from pathlib import Path
+              os.umask(0o077)
+              login_dir = Path("/login")
+              user, password = ((login_dir / key).read_text() for key in ("username", "password"))
+              if not user or not password:
+                  raise SystemExit("Empty Elasticsearch credentials")
+              # Reject config directives, variable interpolation and multiline values.
+              import re
+              if not all(re.fullmatch(r"[A-Za-z0-9_.+/@%:=,!~-]+", value) for value in (user, password)):
+                  raise SystemExit("Use single-line, URL-safe Fluent Bit credentials")
+              template = Path("/config/fluent-bit.conf").read_text()
+              fields = {"__WRITER_USER__": user, "__WRITER_PASSWORD__": password}
+              result = re.sub("__WRITER_USER__|__WRITER_PASSWORD__", lambda m: fields[m[0]], template)
+              Path("/runtime/fluent-bit.conf").write_text(result)
+      {{- end }}
+      containers:
+        - name: fluent-bit
+          image: docker.io/fluent/fluent-bit:4.2.3@sha256:a5761fa961cb22dd0875883a4d446b1acd99d4935d77358aa9f50ee177e44fe2
+          imagePullPolicy: Always
+          {{- if and .Values.elastic (not .Values.logstash) }}
+          args: ["-c", "/runtime/fluent-bit.conf"]
+          {{- else }}
+          args: ["-c", "/config/fluent-bit.conf"]
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 1200Mi}
+          ports:
+            - {name: metrics, containerPort: 2020}
+          readinessProbe:
+            httpGet: {path: /api/v1/health, port: metrics}
+          livenessProbe:
+            tcpSocket: {port: metrics}
+          volumeMounts:
+          {{- if and .Values.elastic (not .Values.logstash) }}
+            - {name: runtime, mountPath: /runtime, readOnly: true}
+          {{- end }}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: containers, mountPath: /var/log/containers, readOnly: true}
+            - {name: pods, mountPath: /var/log/pods, readOnly: true}
+            - {name: buffers, mountPath: /buffers}
+            {{- if .Values.elastic }}
+            - {name: certs, mountPath: /certs, readOnly: true}
+            {{- end }}
+      volumes:
+        {{- if and .Values.elastic (not .Values.logstash) }}
+        - name: login
+          secret:
+            secretName: platform-writer
+            defaultMode: 0440
+            items:
+              - {key: username, path: username}
+              - {key: password, path: password}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        {{- end }}
+        - name: config
+          configMap: {name: platform-forwarder}
+        - name: containers
+          hostPath: {path: /var/log/containers, type: Directory}
+        - name: pods
+          hostPath: {path: /var/log/pods, type: Directory}
+        - name: buffers
+          emptyDir: {sizeLimit: 1Gi}
+        {{- if .Values.elastic }}
+        - name: certs
+          secret:
+            secretName: {{ ternary "platform-logstash-client" "platform-es-http-certs-public" .Values.logstash }}
+        {{- end }}

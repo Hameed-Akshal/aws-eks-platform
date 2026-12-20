@@ -5,9 +5,10 @@ service failed and when, try Loki first. If you need to search many services
 by fields such as request ID, error code or customer tier, benchmark Elastic.
 If you are unsure, send the same sanitized sample to both in stage and compare.
 
-**Status** — this is a design for future work. The repository has Loki
-configuration. The backend selector, new forwarder and Elastic resources are
-planned. Editing an example below will not install them.
+**Status** — stage and production select both destinations. Dev selects
+neither. This is the repository configuration. No live deployment or measured
+performance is implied. Before rollout, read the [Elastic prerequisites](../terraform/modules/14-elastic-stack/README.md)
+and [forwarding requirements](../terraform/modules/15-log-forwarding/README.md).
 
 ## What happens to one log line?
 
@@ -23,7 +24,7 @@ A **label** is a short field, such as the app name, used to narrow the search.
 
 | Step | Loki path | Elastic path |
 |---|---|---|
-| Collect | Fluent Bit reads, filters and enriches the event. | The same collector sends a second copy during comparison. |
+| Collect | Fluent Bit reads, filters and enriches the event. | The same collector sends a second copy in dual mode. |
 | Process | Keep a few stable labels such as namespace and app. Leave request IDs in the JSON body. | Logstash parses and normalizes fields when needed. Simple JSON can go directly to Elasticsearch. |
 | Store | Loki indexes labels and stores compressed log data in S3 in this design. | Elasticsearch indexes selected fields on persistent volumes. S3 snapshots provide a separate recovery copy. |
 | Investigate | In Grafana Explore, select green and a time window, then filter the log body. | In Kibana Discover, search the mapped request ID across services. |
@@ -59,44 +60,64 @@ unique label per request would create too many streams. See the
 
 Neither backend wins on cost or speed for every workload. Pick the simplest
 option that meets the team's search, recovery, privacy and budget requirements.
-Use both temporarily for a comparison or migration. Two permanent copies need
+Stage and production use both. Two permanent copies need
 a distinct business reason, an owner and a retention policy for each.
 
 ## Environment plan
 
-The current column describes version-controlled settings, not a live cluster check.
-The proposed modes cover application logs only. Prometheus metrics, Tempo traces,
-CloudWatch and VPC Flow Logs have their own settings.
+The selector covers color-app container logs. CloudWatch, VPC Flow Logs,
+Prometheus metrics and Tempo traces have separate settings. All environments
+currently use direct HTTPS for the Elastic route when enabled.
 
-| Environment | Current configuration | Proposed mode | Why |
+| Environment | Backend | Elasticsearch capacity | Index retention |
 |---|---|---|---|
-| [Dev](../terraform/live/dev/env.hcl) | Loki, Tempo and the collector disabled | `none` normally, `loki` for a lab | Keep the idle footprint small. Enable a short-lived practice target when needed. |
-| [Stage](../terraform/live/stage/env.hcl) | Loki, Tempo and the collector enabled | `both` during a bounded comparison | Send identical events to both and measure the trade-offs. Return to one destination afterwards. |
-| [Production](../terraform/live/prod/env.hcl) | Loki, Tempo and the collector enabled | Keep `loki` until review | Choose `elastic` only if the stage results justify migration and recovery has been tested. |
+| [Dev](../terraform/live/dev/env.hcl) | `none` | No resources. One 20 GiB node if enabled. | 7 days if enabled |
+| [Stage](../terraform/live/stage/env.hcl) | `both` | Three nodes with 50 GiB each | 14 days |
+| [Production](../terraform/live/prod/env.hcl) | `both` | Three nodes with 100 GiB each | 30 days |
 
-## Proposed configuration contract
+The disk sizes are starting points. Measure ingestion, replicas and free space
+in stage. Loki has its own retention configuration. Storage for Elastic and
+Loki is billed independently. Optional S3 snapshots need an existing repository
+bucket and role. No live backups are assumed.
 
-One future setting in each environment's env.hcl selects the log destinations.
-The table describes the intended behavior once the modules exist.
+## How the selector works
+
+Edit the relevant env.hcl. The [shared routing logic](../terraform/live/_envcommon/logging.hcl)
+derives the settings for modules 05, 10, 14 and 15.
 
 | logging_backend | Send to Loki | Send to Elasticsearch | Typical use |
 |---|---|---|---|
 | `none` | No | No | No additional application log destination |
 | `loki` | Yes | No | Grafana troubleshooting |
 | `elastic` | No | Yes | Indexed investigation with Kibana |
-| `both` | Yes | Yes | Time-limited comparison or migration |
+| `both` | Yes | Yes | Parallel log search and stage comparisons |
 
-For example, the **future** stage setting would be:
+Stage and production use the same routing inputs:
 
 ```hcl
-logging_backend = "both"
+logging_backend       = "both"
+enable_log_forwarding = true
+enable_logstash       = false
+retain_loki_storage   = true
 ```
 
-Derive destination flags from this value and reject unknown modes. During
-migration, preserve existing `enable_loki` behavior when the selector is absent.
-Reject conflicting inputs. Keep Tempo data sources independent of Loki, and
-only provision Loki alerts when Loki is selected. A routing change must not
-automatically delete historical log stores.
+The old `enable_loki` value is a fallback only if the selector is missing.
+Unknown modes or contradictory inputs fail during Terragrunt evaluation.
+Tempo remains independently selectable. Pausing the forwarder preserves
+both backends. Changing the mode can uninstall releases. Stage and production
+keep Loki storage when its service stops. Review every plan for destructive
+changes and test recovery before switching.
+
+## Rollout order
+
+1. Prepare ECK ownership, encrypted storage, node capacity and the three
+   [Kubernetes Secrets](../terraform/modules/14-elastic-stack/README.md#before-the-first-plan-and-rollout).
+2. Review the stage plan for add-ons, observability, elastic-stack and
+   log-forwarding. The forwarder depends on the two logging stacks.
+3. After an approved deployment, check the Elasticsearch cluster, lifecycle
+   policy, private Kibana service and Fluent Bit pods. Run the comparison below.
+4. Review the production plan and use the existing protected promotion
+   workflow. Keep both routes. Budget for both copies and verify each one.
 
 ## How to compare in stage
 
@@ -113,8 +134,8 @@ automatically delete historical log stores.
 5. Pause one test destination. Verify the other continues receiving events.
    Check queue limits, dropped records and duplicates after recovery. Restore a
    snapshot into an isolated target and retrieve a known record.
-6. Record the decision, owner and review date. Remove the extra output after
-   the trial. Keep historical data until retention and rollback needs are met.
+6. Record the decision, owner and review date. Keep both outputs and document any
+   cost or capacity changes. Keep historical data until retention and rollback needs are met.
 
 | Measurement | Loki | Elastic |
 |---|---|---|
@@ -131,4 +152,4 @@ and alerts available until replacements have been verified.
 
 See the [architecture diagrams](../ARCHITECTURE.md#application-logging),
 [implementation tickets](../nextsteps.md#planned-experiments) and
-[proposed tools](../tools.md#proposed-logging-tools).
+[logging tools](../tools.md#logging-tools).

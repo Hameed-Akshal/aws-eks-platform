@@ -90,3 +90,9 @@ variable "alertmanager_url" {
   type        = string
   default     = "http://kube-prometheus-stack-alertmanager.kube-prometheus-stack.svc:9093"
 }
+
+variable "retain_loki_storage" {
+  description = "Keep S3, encryption and access logs when stopping Loki during a migration."
+  type        = bool
+  default     = false
+}

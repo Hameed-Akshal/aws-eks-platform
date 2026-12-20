@@ -1,0 +1,4 @@
+loki: true
+elastic: false
+logstash: false
+monitor: false

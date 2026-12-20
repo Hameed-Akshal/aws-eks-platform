@@ -1,0 +1,7 @@
+nodes: 3
+volumeGiB: 50
+storageClass: ""
+logstash: false
+retentionDays: 14
+snapshot: null
+monitor: false
