@@ -1,5 +1,7 @@
 # Tools & Add-ons
 
+The [weekly update report](docs/maintenance-branches.md#weekly-update-report) lists upstream versions and the branch for each fix.
+
 Every tool/add-on used in this platform, grouped by area. "Toggle" = the `env.hcl`
 variable that enables it (optional add-ons default off).
 

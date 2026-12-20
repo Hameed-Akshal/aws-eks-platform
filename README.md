@@ -1,5 +1,7 @@
 # Terraform EKS Platform
 
+Use the [maintenance branch directory](docs/maintenance-branches.md) to choose a branch, find merged changes and revert one PR.
+
 **Production-oriented Amazon EKS platform for immutable workloads, secure delivery, and repeatable
 environment promotion.** Managed with **OpenTofu + Terragrunt**, delivered with GitHub Actions,
 and demonstrated by a small three-color application in Amazon ECR.
