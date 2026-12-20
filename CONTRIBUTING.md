@@ -207,6 +207,10 @@ The Actions summary shows each color separately. Check the exit status,
 dropped iterations and all three rows. Keep remote targets and credentials
 out of PR inputs. Live evidence belongs in a separate dev or stage review.
 
+## Kyverno policy checks
+
+Run the [offline fixtures and Kind admission checks](labs/kyverno/README.md) when changing baseline policies.
+
 ## Experiment review
 
 For each [roadmap experiment](ROADMAP.md#cloud-native-learning-path), include

@@ -17,6 +17,7 @@ on:
       - 'labs/chaos/**'
       - 'apps/*/index.html'
       - 'kubernetes/**'
+      - 'labs/kyverno/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
 
@@ -199,6 +200,22 @@ jobs:
           GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
           trap 'bash labs/gitops/lab.sh down --gateway' EXIT
           bash labs/gitops/lab.sh up --gateway
+
+  kyverno-policy:
+    name: Kyverno policy fixtures and Kind admission
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run offline Kyverno fixtures
+        run: bash labs/kyverno/verify.sh offline
+      - name: Verify Kyverno admission on Kind
+        run: |
+          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          bash labs/kyverno/verify.sh admission
 
   k6-baseline:
     name: k6 color baseline (loopback only)

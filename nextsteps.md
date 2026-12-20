@@ -31,6 +31,10 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Activate and test MSK-compatible credential rotation. | Approved rotation Lambda and client refresh plan. | Rotation and client reconnect test. |
 | DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Activate and verify replication and event notifications. | Approved DR region, replication IAM, and event consumer. | Replication and notification tests. |
 
+## Local policy verification
+
+Roadmap step 6 checks expected Kyverno admissions and denials with [CLI fixtures and server dry runs](labs/kyverno/README.md).
+
 ## Planned experiments
 
 Follow the [roadmap](ROADMAP.md#cloud-native-learning-path) in order. Each ticket
