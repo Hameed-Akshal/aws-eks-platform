@@ -35,9 +35,14 @@ run "scope_flow_log_iam" {
     condition = (
       jsondecode(aws_iam_role.flow_logs[0].assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012" &&
       jsondecode(aws_iam_role.flow_logs[0].assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:ec2:us-east-2:123456789012:vpc-flow-log/*" &&
+      length(jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement) == 3 &&
+      toset(jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[0].Action) == toset(["logs:CreateLogStream", "logs:PutLogEvents"]) &&
+      jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[1].Action == "logs:DescribeLogStreams" &&
       jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[0].Resource == "arn:aws:logs:us-east-2:123456789012:log-group:/aws/vpc/ci/flow-logs:log-stream:*" &&
       jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[1].Resource == "arn:aws:logs:us-east-2:123456789012:log-group:/aws/vpc/ci/flow-logs:*" &&
-      jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[2].Action == "logs:DescribeLogGroups"
+      jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[2].Action == "logs:DescribeLogGroups" &&
+      jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[2].Resource == "*" &&
+      jsondecode(aws_iam_role_policy.flow_logs[0].policy).Statement[2].Condition.StringEquals["aws:RequestedRegion"] == var.region
     )
     error_message = "Flow log trust and stream actions must stay scoped; only list permissions can use an unqualified resource wildcard."
   }

@@ -98,6 +98,8 @@ resource "aws_iam_role" "flow_logs" {
   })
 }
 
+# PR #6: dynamic ENI streams and log-group discovery. See .tfsec-exclusions.md.
+#tfsec:ignore:aws-iam-no-policy-wildcards:exp:2027-02-01
 resource "aws_iam_role_policy" "flow_logs" {
   count = var.enable_vpc_flow_logs ? 1 : 0
   name  = "cloudwatch-write"
@@ -124,6 +126,11 @@ resource "aws_iam_role_policy" "flow_logs" {
         Effect   = "Allow"
         Action   = "logs:DescribeLogGroups"
         Resource = "*" # This read-only API does not support resource-level permissions.
+        Condition = {
+          StringEquals = {
+            "aws:RequestedRegion" = var.region
+          }
+        }
       },
     ]
   })
