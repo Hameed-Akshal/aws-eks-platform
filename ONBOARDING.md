@@ -335,3 +335,5 @@ show zero failures. This measures local files served over HTTP. Next, trace
 red and yellow. Write down which response content proves each route is correct.
 Then sketch where k6 would measure latency, Kiali would show a service edge
 and Hubble would show a denied flow. This exercise needs no AWS access.
+
+When ready for an isolated dev cluster, follow the [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) runbook. Start with baseline and save the k6 report before enabling sidecars.

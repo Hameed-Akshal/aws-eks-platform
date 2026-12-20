@@ -21,8 +21,11 @@ With Python 3.9+ and k6 v2.4.0 on PATH, run `python3 labs/k6/run.py`.
 The [k6 lab](labs/k6/README.md) serves the three pages on loopback and reports
 throughput, p95 latency and failures for each color. It needs no EKS access.
 
+The optional mesh lab defaults to `off` everywhere. Dev and isolated stage
+can compare `baseline` with `mesh`. Production rejects both active modes.
+
 **Learning path** — Grafana k6, the Loki and Elastic comparison,
-Istio and Kiali, Cilium and Hubble, then Chaos Mesh. See the
+[Istio and Kiali](terraform/modules/16-istio-kiali/README.md), Cilium and Hubble, then Chaos Mesh. See the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for rollout criteria.
 Before rollout, review the [Elastic prerequisites](terraform/modules/14-elastic-stack/README.md)
 and [Fluent Bit routing](terraform/modules/15-log-forwarding/README.md).

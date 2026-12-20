@@ -95,3 +95,7 @@ k6 overrides and cloud credentials are not inherited.
    using the [logging guide](../../docs/logging-backends.md#how-to-compare-in-stage).
    Record the commit, environment, UTC window, limits, report and recovery
    observation in the review. Do not attach credentials or response bodies.
+
+## LAB-002
+
+Follow the [mesh runbook](../../terraform/modules/16-istio-kiali/README.md). Use `--mesh-lab` for the three paths through the fixed loopback tunnel on port 18080. Add `--split` to count returned titles on /split. Both require a manually verified dev or stage tunnel outside CI. The runner cannot identify the cluster behind a tunnel.

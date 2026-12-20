@@ -91,6 +91,12 @@ jobs:
 
       - name: Helm lint & template
         run: |
+          lab=terraform/modules/16-istio-kiali/chart
+          helm lint "$lab"
+          helm template mesh-lab "$lab" -n mesh-lab > /tmp/lab-baseline.yaml
+          helm template mesh-lab "$lab" -n mesh-lab --set mesh=true,monitor=true > /tmp/lab-mesh.yaml
+          grep -q '^kind: VirtualService' /tmp/lab-mesh.yaml
+          if grep -q '^kind: VirtualService' /tmp/lab-baseline.yaml; then exit 1; fi
           helm lint helm/app
           helm template color-app helm/app --set imageTag=ci > /tmp/rendered.yaml
 
@@ -101,7 +107,7 @@ jobs:
 
       - name: Validate manifests
         run: |
-          kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml
+          kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml /tmp/lab-baseline.yaml /tmp/lab-mesh.yaml
           kubeconform -strict -ignore-missing-schemas -summary kubernetes/color-app.yaml
 
   k6-baseline:

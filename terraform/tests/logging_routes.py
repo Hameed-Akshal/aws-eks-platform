@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 live = Path(__file__).resolve().parents[1] / "live"
 tg = os.getenv("TERRAGRUNT", "terragrunt")
-units = {"addons": "05-addons", "observability": "10-observability",
+units = {"istio-kiali": "16-istio-kiali", "addons": "05-addons", "observability": "10-observability",
          "elastic-stack": "14-elastic-stack", "log-forwarding": "15-log-forwarding"}
 
 
@@ -27,7 +27,8 @@ def render(folder, unit, valid=True):
 
 
 with TemporaryDirectory() as temp:
-    root = Path(temp) / "live"
+    root = Path(temp) / "terraform" / "live"
+    shutil.copytree(live.parents[1] / "apps", Path(temp) / "apps")
     shutil.copytree(live / "_envcommon", root / "_envcommon")
     # Replace remote state and unrelated units before invoking Terragrunt.
     stub = "locals { offline = true }\n"
@@ -48,6 +49,12 @@ with TemporaryDirectory() as temp:
         assert render(folder, "observability")["enable_loki"] == (mode == "both")
         assert render(folder, "elastic-stack")["logging_backend"] == mode
         assert render(folder, "log-forwarding")["logging_backend"] == mode
+        lab = render(folder, "istio-kiali")
+        assert lab["environment"] == env and lab["mode"] == "off"
+        assert lab["weights"] == {"green": 70, "red": 20, "yellow": 10}
+        assert lab["kiali"] == (env != "prod") and lab["monitor"]
+        for color in lab["weights"]:
+            assert lab["pages"][color] == (live.parents[1] / "apps" / color / "index.html").read_text()
         print(env, mode)
     initial = config.read_text()
     for mode in ("elastic", "loki", "none"):

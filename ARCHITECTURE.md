@@ -143,10 +143,30 @@ flowchart LR
   K --> Report[Per-color table and optional JSON]
 ```
 
+## Isolated mesh lab
+
+[Module 16](terraform/modules/16-istio-kiali/README.md) copies the tracked pages
+into a separate namespace. The existing ingress keeps its three routes.
+
+```mermaid
+flowchart LR
+  K[k6 on loopback] -->|port-forward| C[mesh-client]
+  C -->|direct color paths| D[Matching color service]
+  C -->|/split| V[Client Envoy routes by VirtualService]
+  V -->|70%| G[Green]
+  V -->|20%| R[Red]
+  V -->|10%| Y[Yellow]
+  P[Prometheus] -->|scrapes| E[Envoy metrics]
+  UI[Kiali] -->|queries| P
+```
+
+In baseline mode the client proxies directly and /split returns green.
+In mesh mode the client sidecar owns the weights. Destination rules use
+mutual TLS and backends allow only the client service account. The tunnel
+terminates at the client. Kiali stays private and outside the request path.
+
 ## Proposed experiment boundaries
 
-The [later labs](ROADMAP.md#cloud-native-learning-path) reuse that baseline.
-Istio would control routing and mTLS. Kiali would read mesh telemetry.
 Cilium would enforce network policy and Hubble would observe flows.
 Kiali and Hubble sit outside the application request path. Chaos Mesh introduces
 a bounded fault only after the baseline is recorded.
