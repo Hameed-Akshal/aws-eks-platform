@@ -190,9 +190,31 @@ Never run a load or fault test from an untrusted PR against a shared endpoint.
 
 ## Reviewing a logging change
 
-Read the [current and proposed settings](docs/logging-backends.md#environment-plan)
-first. In a future implementation PR, render every backend mode and reject
+Read the [environment settings](docs/logging-backends.md#environment-plan)
+first. For a routing change, render every backend mode and reject
 unknown values. Review the plan for bucket, volume or key deletion. Check that
 disabling Loki preserves Tempo access and removes only Loki-specific alerts.
 Test with synthetic records, redact samples before sharing and attach the
 stage comparison and rollback evidence before proposing a production switch.
+
+### Offline logging tests
+
+From the repository root, use Terraform with mock-provider support, Helm 3,
+Terragrunt 0.67.16, Python 3, PyYAML and jsonschema. The Terragrunt test
+replaces remote state and external dependencies in a temporary copy.
+
+```sh
+python3 terraform/tests/logging_routes.py
+for module in terraform/modules/14-elastic-stack terraform/modules/15-log-forwarding; do
+  terraform -chdir="$module" init -backend=false
+  terraform -chdir="$module" validate
+  terraform -chdir="$module" test
+  helm lint "$module/chart"
+done
+chart_dir=$(mktemp -d)
+helm pull eck-operator --repo https://helm.elastic.co --version 3.3.1 --untar --untardir "$chart_dir"
+ECK_CHART="$chart_dir/eck-operator" python3 terraform/modules/15-log-forwarding/tests/render.py
+```
+
+Rendering checks the ECK schemas and installed routes. Confirm real log
+delivery, image availability, certificate trust and snapshot recovery in stage.

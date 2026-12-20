@@ -1,0 +1,4 @@
+apiVersion: v2
+name: platform-elastic
+version: 0.1.0
+appVersion: "9.3.8"

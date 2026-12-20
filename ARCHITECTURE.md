@@ -146,12 +146,14 @@ storage and optional dashboards. The [OpenTelemetry configuration](terraform/mod
 exports **traces** to Tempo. It does not define a pod-log pipeline to Loki.
 [Module 05](terraform/modules/05-addons/main.tf) also declares the Amazon
 CloudWatch Observability add-on. Verify actual collection and permissions in
-each cluster before adding a forwarder.
+each cluster before rollout. [Module 14](terraform/modules/14-elastic-stack/README.md)
+manages ECK resources. [Module 15](terraform/modules/15-log-forwarding/README.md)
+depends on modules 10 and 14. The diagrams show the configured design, not live state.
 
-### Proposed Loki architecture
+### Loki architecture
 
 Use this route when the team usually begins with a service and time window.
-Fluent Bit would read container logs on each node. Grafana queries Loki and
+Fluent Bit reads color-app container logs on Linux nodes. Grafana queries Loki and
 Loki reads its stored data from S3.
 
 ```mermaid
@@ -162,30 +164,30 @@ flowchart LR
   G[Grafana Explore] -->|LogQL query| L
 ```
 
-### Proposed Elastic architecture
+### Elastic architecture
 
 Use this route when searching mapped fields across services is the priority.
-Elastic Cloud on Kubernetes (ECK) would manage Elasticsearch and Kibana.
+Elastic Cloud on Kubernetes (ECK) manages Elasticsearch and Kibana.
 Logstash is an optional processing step. Choose one ingestion path per event.
 The dashed lines show operator management, separate from log delivery.
 
 ```mermaid
 flowchart LR
-  P[Pod logs] --> F[Fluent Bit]
+  P[Color app logs] --> F[Fluent Bit]
   F -->|Simple JSON| E[Elasticsearch]
   F -->|Needs processing| LS[Logstash]
   LS --> E
   E --> V[(Persistent volumes)]
-  E -->|Snapshots| S[(Amazon S3)]
+  E -->|Optional snapshots| S[(Amazon S3)]
   K[Kibana Discover] -->|Search| E
   O[ECK operator] -.-> E
   O -.-> K
 ```
 
-### Proposed stage comparison
+### Stage and production dual routing
 
-In `both` mode, collect and redact once. Assign separate output queues, retry
-limits and monitoring to each destination. Test shared memory and disk limits
+In `both` mode, Fluent Bit filters once and routes to both outputs.
+Each destination has a 400 MB queue limit. Test shared memory and disk limits
 because a stalled output can still affect the other path.
 
 ```mermaid
@@ -200,5 +202,5 @@ flowchart LR
 ```
 
 [Choose a backend and compare results](docs/logging-backends.md).
-The selector would change application log routing only. Metrics and traces
+The selector controls application log routing and backend releases. Metrics and traces
 retain their existing lifecycle.

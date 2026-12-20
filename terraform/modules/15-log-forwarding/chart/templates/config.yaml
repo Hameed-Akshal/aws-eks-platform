@@ -1,0 +1,101 @@
+{{- if not (or .Values.loki .Values.elastic) }}{{ fail "Select a log destination" }}{{ end }}
+{{- if and .Values.logstash (not .Values.elastic) }}{{ fail "Logstash needs an Elastic route" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-forwarder
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush 2
+        Log_Level info
+        Parsers_File /fluent-bit/etc/parsers.conf
+        storage.path /buffers
+        storage.sync normal
+        storage.backlog.mem_limit 16M
+        HTTP_Server On
+        HTTP_Listen 0.0.0.0
+        HTTP_Port 2020
+        Health_Check On
+
+    {{- range $color := list "green" "red" "yellow" }}
+    [INPUT]
+        Name tail
+        Tag color.{{ $color }}
+        Path /var/log/containers/{{ $color }}-app-*_color-app_{{ $color }}-container-*.log
+        multiline.parser docker, cri
+        DB /buffers/{{ $color }}.db
+        storage.type filesystem
+        Skip_Long_Lines On
+        Read_from_Head Off
+
+    [FILTER]
+        Name record_modifier
+        Match color.{{ $color }}
+        Record app {{ $color }}
+        Record service {{ $color }}
+        Record namespace color-app
+    {{- end }}
+
+    [FILTER]
+        Name lua
+        Match color.*
+        script /config/sanitize.lua
+        call sanitize
+
+    {{- if .Values.loki }}
+    [OUTPUT]
+        Name loki
+        Match color.*
+        Host loki.observability.svc
+        Port 3100
+        Labels namespace=color-app,app=$app
+        Line_Format json
+        Retry_Limit False
+        storage.total_limit_size 400M
+    {{- end }}
+
+    {{- if .Values.elastic }}
+    [OUTPUT]
+        Match color.*
+        tls On
+        tls.verify On
+        tls.verify_hostname On
+        Retry_Limit False
+        storage.total_limit_size 400M
+        {{- if .Values.logstash }}
+        Name http
+        Host platform-ls-ingest.elastic-logs.svc
+        Port 8080
+        Format json
+        tls.ca_file /certs/ca.crt
+        tls.crt_file /certs/tls.crt
+        tls.key_file /certs/tls.key
+        {{- else }}
+        Name es
+        Host platform-es-http.elastic-logs.svc
+        Port 9200
+        tls.ca_file /certs/tls.crt
+        HTTP_User ${ES_USER}
+        HTTP_Passwd ${ES_PASSWORD}
+        Logstash_Format On
+        Logstash_Prefix logstash-platform
+        Suppress_Type_Name On
+        Write_Operation create
+        Generate_ID On
+        {{- end }}
+    {{- end }}
+
+  sanitize.lua: |
+    -- Only forward the fields below. Remove query strings from nginx requests.
+    function sanitize(tag, timestamp, record)
+      local line = tostring(record.log or record.message or "")
+      line = line:gsub("%?[^%s\"]+", "?[redacted]")
+      if line:lower():match("authorization") or line:lower():match("password")
+         or line:lower():match("token") or line:lower():match("cookie") then
+        line = "[redacted]"
+      end
+      local event = {app=record.app, namespace=record.namespace, service=record.service, message=line}
+      event.request_id = line:match('"request_id"%s*:%s*"([%w_-]+)"')
+      return 2, timestamp, event
+    end

@@ -12,13 +12,14 @@ and demonstrated by a small three-color application in Amazon ECR.
 Start with [one example error](docs/logging-backends.md) and the
 [architecture diagrams](ARCHITECTURE.md#application-logging). Loki helps
 you look up logs by app and time in Grafana. Elastic adds indexed field
-search through Kibana. The proposed stage trial compares both using the
-same events. Production keeps its current Loki configuration pending review.
+search through Kibana. Stage and production select both destinations. Dev disables
+additional application log forwarding by default.
 
 **Planned learning path** — Grafana k6, the Loki and Elastic comparison,
 Istio and Kiali, Cilium and Hubble, then Chaos Mesh. See the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for rollout criteria.
-The new logging selector and Elastic stack are documentation proposals.
+Before rollout, review the [Elastic prerequisites](terraform/modules/14-elastic-stack/README.md)
+and [Fluent Bit routing](terraform/modules/15-log-forwarding/README.md).
 
 ```text
 Pull request -> plan / security checks -> review -> merge

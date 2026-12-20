@@ -1,0 +1,53 @@
+# Apply policies after the operator issues the HTTP certificate and ES accepts requests.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: platform-log-lifecycle
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  activeDeadlineSeconds: 1050
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: lifecycle
+          image: curlimages/curl:8.18.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: ca, mountPath: /certs, readOnly: true}
+            - {name: auth, mountPath: /auth, readOnly: true}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              put() {
+                auth=$(printf '%s:%s' "$(cat /auth/username)" "$(cat /auth/password)" | base64 | tr -d '\n')
+                printf 'Authorization: Basic %s\n' "$auth" | curl --header @- --cacert /certs/tls.crt \
+                  --silent --show-error --fail --retry 20 --retry-all-errors --retry-delay 5 \
+                  --connect-timeout 5 --max-time 30 -X PUT -H 'Content-Type: application/json' \
+                  --data-binary "$2" "https://platform-es-http.elastic-logs.svc:9200/$1"
+              }
+              put _ilm/policy/platform-logs '{"policy":{"phases":{"delete":{"min_age":"{{ .Values.retentionDays }}d","actions":{"delete":{}}}}}}'
+              put _index_template/platform-logs '{"index_patterns":["logstash-platform-*"],"priority":250,"template":{"settings":{"index.lifecycle.name":"platform-logs","number_of_shards":1,"number_of_replicas":{{ if gt (int .Values.nodes) 1 }}1{{ else }}0{{ end }}},"mappings":{"properties":{"request_id":{"type":"keyword"},"service":{"type":"keyword"}}}}}'
+              {{- if .Values.snapshot }}
+              put _snapshot/platform-logs '{"type":"s3","settings":{"bucket":{{ .Values.snapshot.bucket | toJson }},"base_path":{{ .Values.snapshot.prefix | toJson }}}}'
+              put _slm/policy/platform-daily '{"schedule":"0 30 1 * * ?","name":"<platform-{now/d}>","repository":"platform-logs","config":{"indices":["logstash-platform-*"],"include_global_state":false},"retention":{"expire_after":"30d","min_count":2}}'
+              {{- end }}
+      volumes:
+        - name: ca
+          secret: {secretName: platform-es-http-certs-public}
+        - name: auth
+          secret: {secretName: platform-lifecycle}

@@ -138,18 +138,12 @@ locals {
 
   # Grafana data sources for Loki + Tempo (when observability stack is deployed).
   grafana_datasources = var.enable_grafana_observability_datasources ? [
-    {
-      name   = "Loki"
-      type   = "loki"
+    for backend in ["loki", "tempo"] : {
+      name   = title(backend)
+      type   = backend
       access = "proxy"
-      url    = "http://loki.${var.observability_namespace}.svc.cluster.local:3100"
-    },
-    {
-      name   = "Tempo"
-      type   = "tempo"
-      access = "proxy"
-      url    = "http://tempo.${var.observability_namespace}.svc.cluster.local:3100"
-    },
+      url    = "http://${backend}.${var.observability_namespace}.svc.cluster.local:3100"
+    } if backend == "loki" ? var.grafana_loki_enabled : var.grafana_tempo_enabled
   ] : []
 
   grafana_ingress = {

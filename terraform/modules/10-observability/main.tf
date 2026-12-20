@@ -1,12 +1,13 @@
 data "aws_caller_identity" "current" {}
 
 locals {
-  loki_bucket  = "${var.cluster_name}-loki-${data.aws_caller_identity.current.account_id}"
-  tempo_bucket = "${var.cluster_name}-tempo-${data.aws_caller_identity.current.account_id}"
+  keep_loki_storage = var.enable_loki || var.retain_loki_storage
+  loki_bucket       = "${var.cluster_name}-loki-${data.aws_caller_identity.current.account_id}"
+  tempo_bucket      = "${var.cluster_name}-tempo-${data.aws_caller_identity.current.account_id}"
 }
 
 resource "aws_kms_key" "loki" {
-  count                   = var.enable_loki ? 1 : 0
+  count                   = local.keep_loki_storage ? 1 : 0
   description             = "KMS key for ${local.loki_bucket}"
   enable_key_rotation     = true
   deletion_window_in_days = 30
@@ -24,7 +25,7 @@ resource "aws_kms_key" "tempo" {
 data "aws_caller_identity" "kms" {}
 
 resource "aws_kms_key_policy" "loki" {
-  count  = var.enable_loki ? 1 : 0
+  count  = local.keep_loki_storage ? 1 : 0
   key_id = aws_kms_key.loki[0].id
   policy = jsonencode({
     Version = "2012-10-17"
@@ -57,21 +58,21 @@ resource "aws_kms_key_policy" "tempo" {
 # Loki (logs) — S3 backed, Pod Identity for bucket access
 ###############################################################################
 resource "aws_s3_bucket" "loki" {
-  count         = var.enable_loki ? 1 : 0
+  count         = local.keep_loki_storage ? 1 : 0
   bucket        = local.loki_bucket
   force_destroy = var.storage_force_destroy
   tags          = var.tags
 }
 
 resource "aws_s3_bucket" "access_logs" {
-  count         = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count         = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   bucket        = "${var.cluster_name}-s3-access-logs-${data.aws_caller_identity.current.account_id}"
   force_destroy = var.storage_force_destroy
   tags          = var.tags
 }
 
 resource "aws_kms_key" "access_logs" {
-  count                   = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count                   = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   description             = "KMS key for ${var.cluster_name} S3 access logs"
   enable_key_rotation     = true
   deletion_window_in_days = 30
@@ -79,7 +80,7 @@ resource "aws_kms_key" "access_logs" {
 }
 
 resource "aws_kms_key_policy" "access_logs" {
-  count  = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count  = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   key_id = aws_kms_key.access_logs[0].id
   policy = jsonencode({
     Version = "2012-10-17"
@@ -94,7 +95,7 @@ resource "aws_kms_key_policy" "access_logs" {
 }
 
 resource "aws_s3_bucket_public_access_block" "access_logs" {
-  count                   = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count                   = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   bucket                  = aws_s3_bucket.access_logs[0].id
   block_public_acls       = true
   block_public_policy     = true
@@ -103,7 +104,7 @@ resource "aws_s3_bucket_public_access_block" "access_logs" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
-  count  = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count  = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   bucket = aws_s3_bucket.access_logs[0].id
   rule {
     apply_server_side_encryption_by_default {
@@ -115,7 +116,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "access_logs" {
 }
 
 resource "aws_s3_bucket_versioning" "access_logs" {
-  count  = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count  = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   bucket = aws_s3_bucket.access_logs[0].id
 
   versioning_configuration {
@@ -124,7 +125,7 @@ resource "aws_s3_bucket_versioning" "access_logs" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
-  count  = var.storage_access_logging_enabled && (var.enable_loki || var.enable_tempo) ? 1 : 0
+  count  = var.storage_access_logging_enabled && (local.keep_loki_storage || var.enable_tempo) ? 1 : 0
   bucket = aws_s3_bucket.access_logs[0].id
   rule {
     id     = "expire-access-logs"
@@ -139,14 +140,14 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
 }
 
 resource "aws_s3_bucket_logging" "loki" {
-  count         = var.enable_loki && var.storage_access_logging_enabled ? 1 : 0
+  count         = local.keep_loki_storage && var.storage_access_logging_enabled ? 1 : 0
   bucket        = aws_s3_bucket.loki[0].id
   target_bucket = aws_s3_bucket.access_logs[0].id
   target_prefix = "loki/"
 }
 
 resource "aws_s3_bucket_versioning" "loki" {
-  count  = var.enable_loki && var.storage_versioning_enabled ? 1 : 0
+  count  = local.keep_loki_storage && var.storage_versioning_enabled ? 1 : 0
   bucket = aws_s3_bucket.loki[0].id
 
   versioning_configuration {
@@ -155,7 +156,7 @@ resource "aws_s3_bucket_versioning" "loki" {
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "loki" {
-  count  = var.enable_loki ? 1 : 0
+  count  = local.keep_loki_storage ? 1 : 0
   bucket = aws_s3_bucket.loki[0].id
   rule {
     apply_server_side_encryption_by_default {
@@ -167,7 +168,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "loki" {
 }
 
 resource "aws_s3_bucket_public_access_block" "loki" {
-  count                   = var.enable_loki ? 1 : 0
+  count                   = local.keep_loki_storage ? 1 : 0
   bucket                  = aws_s3_bucket.loki[0].id
   block_public_acls       = true
   block_public_policy     = true
@@ -176,7 +177,7 @@ resource "aws_s3_bucket_public_access_block" "loki" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "loki" {
-  count  = var.enable_loki ? 1 : 0
+  count  = local.keep_loki_storage ? 1 : 0
   bucket = aws_s3_bucket.loki[0].id
   rule {
     id     = "cleanup"

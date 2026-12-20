@@ -1,0 +1,23 @@
+{{- if .Values.monitor }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform-forwarder
+  labels: {app: platform-forwarder}
+spec:
+  selector: {app: platform-forwarder}
+  ports:
+    - {name: metrics, port: 2020, targetPort: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: platform-forwarder
+  labels: {release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {app: platform-forwarder}
+  endpoints:
+    - port: metrics
+      path: /api/v1/metrics/prometheus
+{{- end }}

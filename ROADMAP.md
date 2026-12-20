@@ -2,15 +2,15 @@
 
 ## Cloud-native learning path
 
-These five experiments are planned. No installation, Terraform toggle or live
-test is enabled by this roadmap. Start with an isolated dev workload. Keep each
+The logging modules are implemented. Live validation and the other four
+experiments remain planned. Start with an isolated dev workload. Keep each
 experiment independently optional and disabled by default. Record results in
 the [work tickets](nextsteps.md) before moving to the next phase.
 
 | Order | Experiment | Evidence to collect | Stop and restore |
 |---|---|---|---|
 | LAB-001 | Grafana k6 | For each color path, check the body and status, then record throughput, p95 latency and failure rate under a fixed request rate. | Stop the generator at the agreed time or error limit. Verify traffic returns to baseline. |
-| LOG-001 | [Loki and Elastic comparison](docs/logging-backends.md) | Replay the k6 baseline in stage. Compare delivery, query latency, recovery and cost at equal retention. | Stop the second output, drain its queue and verify a new event on the original route. |
+| LOG-001 | [Loki and Elastic comparison](docs/logging-backends.md) | Replay the k6 baseline in stage. Compare delivery, query latency, recovery and cost at equal retention. | Drain queues and restore the last healthy configuration if either destination fails. |
 | LAB-002 | Istio + Kiali | Compare the same k6 run before and after mesh enrollment. Confirm mTLS and compare observed request counts with a proposed 70/20/10 split. | Restore the original route, remove lab enrollment and verify all three paths. |
 | LAB-003 | Cilium + Hubble | On a disposable cluster, test an allowed HTTP request and a denied connection. Match each verdict to its source and destination. | Stop if DNS, pod IP allocation or service routing regresses. Recreate the test cluster from the known-good configuration. |
 | LAB-004 | Chaos Mesh | With a capped k6 run, interrupt one disposable replica and record errors, alert timing and time to recovery. | Abort on unexpected impact, remove the experiment and verify replica health and traffic recovery. |
@@ -19,9 +19,9 @@ the [work tickets](nextsteps.md) before moving to the next phase.
 
 - **Load** — agree on a dev endpoint, maximum rate, duration and abort threshold.
   Keep synthetic measurements separate from the [availability SLO](monitoring/slo/README.md).
-- **Logging** — plan one environment selector for `none`, `loki`, `elastic` or
-  `both`. Keep dev lightweight, use stage for a time-limited dual run and
-  preserve production Loki until the comparison and restore test pass.
+- **Logging** — use one environment selector for `none`, `loki`, `elastic` or
+  `both`. Dev uses `none`. Stage and production use `both`.
+  Verify retention, cost, restores and delivery in stage before promotion.
 - **Routing** — the current paths select different applications. Use a dedicated
   lab route with a common response contract or explicit path rewrites before
   weighting green, red and yellow. Give one controller ownership of its weights.

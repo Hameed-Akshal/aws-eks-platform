@@ -72,7 +72,14 @@ locals {
   enable_velero = true
 
   # Observability (Loki/Tempo/OTel) — own Terragrunt unit
-  enable_loki           = true
+  # Application logs. Check CloudWatch collection before enabling a second agent.
+  logging_backend = "both"
+  enable_log_forwarding = true
+  retain_loki_storage = true
+  elastic_nodes = 3
+  elastic_volume_gib = 100
+  elastic_retention_days = 30
+  enable_logstash = false
   enable_tempo          = true
   enable_otel_collector = true
 

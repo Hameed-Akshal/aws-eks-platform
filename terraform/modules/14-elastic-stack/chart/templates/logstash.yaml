@@ -1,0 +1,66 @@
+{{- if .Values.logstash }}
+apiVersion: logstash.k8s.elastic.co/v1alpha1
+kind: Logstash
+metadata:
+  name: platform
+spec:
+  version: {{ .Chart.AppVersion | quote }}
+  count: 1
+  elasticsearchRefs:
+    - name: platform
+      clusterName: logs
+  pipelines:
+    - pipeline.id: main
+      config.string: |
+        input {
+          http {
+            port => 8080
+            ssl_enabled => true
+            ssl_certificate => "/tls/tls.crt"
+            ssl_key => "/tls/tls.key"
+            ssl_certificate_authorities => ["/tls/ca.crt"]
+            ssl_client_authentication => "required"
+            codec => json
+          }
+        }
+        output {
+          elasticsearch {
+            hosts => ["${LOGS_ES_HOSTS}"]
+            user => "${LOGS_ES_USER}"
+            password => "${LOGS_ES_PASSWORD}"
+            ssl_certificate_authorities => ["${LOGS_ES_SSL_CERTIFICATE_AUTHORITY}"]
+            manage_template => false
+            ilm_enabled => false
+            data_stream => false
+            index => "logstash-platform-%{+yyyy.MM.dd}"
+          }
+        }
+  services:
+    - name: ingest
+      service:
+        spec:
+          type: ClusterIP
+          ports:
+            - name: https
+              port: 8080
+              targetPort: 8080
+  podTemplate:
+    spec:
+      volumes:
+        - name: tls
+          secret: {secretName: platform-logstash-server}
+      containers:
+        - name: logstash
+          volumeMounts:
+            - {name: tls, mountPath: /tls, readOnly: true}
+          resources:
+            requests: {cpu: 250m, memory: 2Gi}
+            limits: {cpu: "1", memory: 2Gi}
+  volumeClaimTemplates:
+    - metadata: {name: logstash-data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ default "platform-elastic-gp3" .Values.storageClass | quote }}
+        resources:
+          requests: {storage: 5Gi}
+{{- end }}

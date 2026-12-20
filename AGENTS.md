@@ -122,6 +122,9 @@ kubectl -n color-app get pods,svc,ingress
 - `terraform/modules/08-ecr` creates immutable, scan-on-push repositories for the color images.
 - `terraform/modules/10-observability` provisions Loki, Tempo, OpenTelemetry, S3-backed storage,
   dashboards, and alerting integrations when enabled.
+- `terraform/modules/14-elastic-stack` manages ECK and Elastic services.
+- `terraform/modules/15-log-forwarding` routes color-app logs using Fluent Bit.
+  Read `docs/logging-backends.md` before changing the environment selector.
 - `terraform/live` contains Terragrunt orchestration and one stateful unit per component and
   environment.
 - `apps/` contains the three static nginx application images.

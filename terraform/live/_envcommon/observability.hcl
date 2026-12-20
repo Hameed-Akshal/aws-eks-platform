@@ -1,6 +1,7 @@
 # Observability stack: Loki (logs), Tempo (traces), OpenTelemetry Collector.
 # Depends on EKS (provider), node group, and core add-ons.
 locals {
+  logging = read_terragrunt_config("${dirname(find_in_parent_folders("terragrunt.hcl"))}/_envcommon/logging.hcl").locals
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
   tags = merge({
     Environment = local.env.environment
@@ -10,7 +11,7 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/10-observability"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/10-observability"
 }
 
 dependency "eks" {
@@ -64,11 +65,12 @@ inputs = {
   cluster_name          = dependency.eks.outputs.cluster_name
   region                = local.env.region
   tags                  = local.tags
-  enable_loki           = lookup(local.env, "enable_loki", false)
+  enable_loki           = local.logging.route.loki
+  retain_loki_storage = lookup(local.env, "retain_loki_storage", false)
   enable_tempo          = lookup(local.env, "enable_tempo", false)
   enable_otel_collector = lookup(local.env, "enable_otel_collector", false)
   enable_dashboards     = lookup(local.env, "enable_observability_dashboards", false)
-  enable_loki_alerts    = lookup(local.env, "enable_loki_alerts", false)
+  enable_loki_alerts    = local.logging.route.loki && lookup(local.env, "enable_loki_alerts", false)
   storage_force_destroy  = lookup(local.env, "storage_force_destroy", true)
   storage_versioning_enabled = lookup(local.env, "storage_versioning_enabled", false)
   storage_access_logging_enabled = lookup(local.env, "storage_access_logging_enabled", false)

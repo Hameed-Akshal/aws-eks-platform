@@ -1,6 +1,7 @@
 # Core EKS add-ons (blueprints + pod-identity + cloudwatch).
 # Depends on EKS and the node group (add-ons need schedulable nodes).
 locals {
+  logging = read_terragrunt_config("${dirname(find_in_parent_folders("terragrunt.hcl"))}/_envcommon/logging.hcl").locals
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
   tags = merge({
     Environment = local.env.environment
@@ -10,7 +11,7 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/05-addons"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/05-addons"
 }
 
 dependency "eks" {
@@ -81,6 +82,8 @@ inputs = {
   storage_force_destroy        = lookup(local.env, "storage_force_destroy", true)
   storage_kms_key_arn          = lookup(local.env, "storage_kms_key_arn", "")
 
+  grafana_loki_enabled  = local.logging.route.loki
+  grafana_tempo_enabled = lookup(local.env, "enable_tempo", false)
   enable_grafana_observability_datasources = lookup(local.env, "enable_grafana_observability_datasources", false)
 
   enable_monitoring_ingress = lookup(local.env, "enable_monitoring_ingress", false)

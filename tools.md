@@ -297,15 +297,15 @@ These tools have no enablement flags in this branch. Follow the
 | Hubble | Observe flow verdicts and dropped connections. | Network decisions against application failures. |
 | Chaos Mesh | Run a time-limited fault against a selected lab replica. | Recovery time and alert behavior against a healthy run. |
 
-## Proposed logging tools
+## Logging tools
 
-The [logging guide](docs/logging-backends.md) compares these proposals with
-the existing Loki configuration. ELK means Elasticsearch, Logstash and Kibana.
+The [logging guide](docs/logging-backends.md) explains the environment selector and
+both routes. ELK means Elasticsearch, Logstash and Kibana.
 
 | Component | Job | When to use it |
 |---|---|---|
 | [Fluent Bit](https://docs.fluentbit.io/manual/concepts/data-pipeline/router) | Read, filter and route container logs. | Send to one or both destinations after checking existing collectors. |
-| [Elastic Cloud on Kubernetes](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s) | Manage Elastic resources through Kubernetes. | When operating the proposed Elastic stack on EKS. |
+| [Elastic Cloud on Kubernetes](https://www.elastic.co/docs/deploy-manage/deploy/cloud-on-k8s) | Manage Elastic resources through Kubernetes. | When operating the Elastic stack on EKS. |
 | Elasticsearch | Store and search indexed fields. | When cross-service field searches justify indexing costs. |
 | Logstash | Parse and transform complex records. | When simple collector filters are insufficient. |
 | Kibana | Explore indexed events and build dashboards. | When the team needs Elastic search and analysis workflows. |

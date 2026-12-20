@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: platform-forwarder
+spec:
+  selector:
+    matchLabels: {app: platform-forwarder}
+  template:
+    metadata:
+      labels: {app: platform-forwarder}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/os: linux}
+      securityContext:
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: fluent-bit
+          image: "cr.fluentbit.io/fluent/fluent-bit:{{ .Chart.AppVersion }}"
+          args: ["-c", "/config/fluent-bit.conf"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 128Mi}
+            limits: {cpu: 500m, memory: 256Mi, ephemeral-storage: 1200Mi}
+          ports:
+            - {name: metrics, containerPort: 2020}
+          readinessProbe:
+            httpGet: {path: /api/v1/health, port: metrics}
+          livenessProbe:
+            tcpSocket: {port: metrics}
+          {{- if and .Values.elastic (not .Values.logstash) }}
+          env:
+            - name: ES_USER
+              valueFrom:
+                secretKeyRef: {name: platform-writer, key: username}
+            - name: ES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: platform-writer, key: password}
+          {{- end }}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: containers, mountPath: /var/log/containers, readOnly: true}
+            - {name: pods, mountPath: /var/log/pods, readOnly: true}
+            - {name: buffers, mountPath: /buffers}
+            {{- if .Values.elastic }}
+            - {name: certs, mountPath: /certs, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: config
+          configMap: {name: platform-forwarder}
+        - name: containers
+          hostPath: {path: /var/log/containers, type: Directory}
+        - name: pods
+          hostPath: {path: /var/log/pods, type: Directory}
+        - name: buffers
+          emptyDir: {sizeLimit: 1Gi}
+        {{- if .Values.elastic }}
+        - name: certs
+          secret:
+            secretName: {{ ternary "platform-logstash-client" "platform-es-http-certs-public" .Values.logstash }}
+        {{- end }}
