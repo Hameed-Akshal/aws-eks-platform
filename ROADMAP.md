@@ -2,8 +2,8 @@
 
 ## Cloud-native learning path
 
-The k6 runner, logging modules and mesh lab are implemented. Live mesh
-validation, networking and recovery exercises remain pending. Start with local
+The k6 runner, logging modules, mesh and networking labs are implemented.
+Live mesh, policy and recovery verification remain pending. Start with local
 pages before testing an isolated dev workload. Keep each
 experiment independently optional and disabled by default. Record results in
 the [work tickets](nextsteps.md) before moving to the next phase.
@@ -13,7 +13,7 @@ the [work tickets](nextsteps.md) before moving to the next phase.
 | LAB-001 | [Grafana k6 baseline](labs/k6/README.md) | For each color path, check the body and status, then record throughput, p95 latency and failure rate under a fixed request rate. | Stop the generator at the agreed time or error limit. Verify traffic returns to baseline. |
 | LOG-001 | [Loki and Elastic comparison](docs/logging-backends.md) | Replay the k6 baseline in stage. Compare delivery, query latency, recovery and cost at equal retention. | Drain queues and restore the last healthy configuration if either destination fails. |
 | LAB-002 | [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) | Compare the same k6 run before and after mesh enrollment. Confirm mTLS and compare observed request counts with a proposed 70/20/10 split. | Restore the original route, remove lab enrollment and verify all three paths. |
-| LAB-003 | Cilium + Hubble | On a disposable cluster, test an allowed HTTP request and a denied connection. Match each verdict to its source and destination. | Stop if DNS, pod IP allocation or service routing regresses. Recreate the test cluster from the known-good configuration. |
+| LAB-003 | [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) | On a disposable cluster, test an allowed HTTP request and a denied connection. Match each verdict to its source and destination. | Stop if DNS, pod IP allocation or service routing regresses. Recreate the test cluster from the known-good configuration. |
 | LAB-004 | Chaos Mesh | With a capped k6 run, interrupt one disposable replica and record errors, alert timing and time to recovery. | Abort on unexpected impact, remove the experiment and verify replica health and traffic recovery. |
 
 ### Design decisions before deployment

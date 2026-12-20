@@ -337,3 +337,5 @@ Then sketch where k6 would measure latency, Kiali would show a service edge
 and Hubble would show a denied flow. This exercise needs no AWS access.
 
 When ready for an isolated dev cluster, follow the [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) runbook. Start with baseline and save the k6 report before enabling sidecars.
+
+For [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md), first read the diagram in [Architecture](ARCHITECTURE.md#disposable-eks-networking-lab). Predict which client can reach port 8080. Use only a separate tagged disposable cluster for the live exercise.

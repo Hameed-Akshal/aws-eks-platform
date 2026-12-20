@@ -165,9 +165,30 @@ In mesh mode the client sidecar owns the weights. Destination rules use
 mutual TLS and backends allow only the client service account. The tunnel
 terminates at the client. Kiali stays private and outside the request path.
 
+## Disposable EKS networking lab
+
+[Module 17](terraform/modules/17-cilium-hubble/README.md) runs outside the
+live environment graph. AWS VPC CNI allocates pod IPs. Cilium attaches
+eBPF policy enforcement during pod creation. kube-proxy handles Services.
+
+```mermaid
+flowchart LR
+  A[Allowed pod] --> S[Server Service]
+  D[Denied pod] --> S
+  S --> P[Cilium ingress policy]
+  P -->|Allowed identity| B[nginx on TCP 8080]
+  P -->|Denied identity| X[Drop]
+  P -. verdicts .-> H[Hubble agents]
+  H -. mTLS .-> R[Relay]
+  R -.-> V[Local CLI or optional UI]
+```
+
+Use cilium mode for policy enforcement and hubble mode to correlate the
+two HTTP outcomes with flow records. The lab excludes mesh sidecars to
+keep the results independent from Istio authorization.
+
 ## Proposed experiment boundaries
 
-Cilium would enforce network policy and Hubble would observe flows.
 Kiali and Hubble sit outside the application request path. Chaos Mesh introduces
 a bounded fault only after the baseline is recorded.
 

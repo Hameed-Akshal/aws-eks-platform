@@ -1,0 +1,28 @@
+{{- if .Values.hubble }}
+# kubectl port-forward reaches the pod locally. No other clients need access.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: flow-lab-relay, namespace: kube-system}
+spec:
+  podSelector:
+    matchLabels: {k8s-app: hubble-relay}
+  policyTypes: [Ingress]
+  {{- if .Values.ui }}
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {k8s-app: hubble-ui}
+      ports: [{port: 4245, protocol: TCP}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: flow-lab-ui, namespace: kube-system}
+spec:
+  podSelector:
+    matchLabels: {k8s-app: hubble-ui}
+  policyTypes: [Ingress]
+  ingress: []
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- end }}

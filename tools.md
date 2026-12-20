@@ -292,7 +292,7 @@ and requires no Terraform toggle.
 
 ## Planned cloud-native tools
 
-[Istio and Kiali](terraform/modules/16-istio-kiali/README.md) use `mesh_lab_mode`, `mesh_weights` and `mesh_kiali` in each environment. Cilium, Hubble and Chaos Mesh remain planned. Follow the
+[Istio and Kiali](terraform/modules/16-istio-kiali/README.md) use `mesh_lab_mode`, `mesh_weights` and `mesh_kiali` in each environment. [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) use `network_lab_mode` and `network_lab_ui` on disposable clusters. Chaos Mesh remains planned. Follow the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for sequence and exit criteria.
 
 | Tool | What to practice | What to compare |
