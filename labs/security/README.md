@@ -11,6 +11,9 @@ in the job logs and summary.
 Both tools report findings. CI fails for scanner errors or incomplete
 reports. A green job confirms the scan ran successfully. Review failed
 controls, warnings and informational checks before drawing conclusions.
+Kubescape evaluates resource kinds supported by the selected framework. Its
+reported resource count can be smaller than the Helm render, especially for
+Rollout and Gateway API resources.
 
 ## Run locally
 

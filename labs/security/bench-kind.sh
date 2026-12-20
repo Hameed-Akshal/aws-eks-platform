@@ -33,9 +33,9 @@ curl -fsSL --retry 2 --max-time 120 \
 printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
 tar -xzf "$archive" -C "$scratch" kube-bench cfg
 
-docker exec "$node" mkdir -p /tmp/kube-bench-lab
-docker cp "$scratch/kube-bench" "$node:/tmp/kube-bench-lab/kube-bench"
-docker cp "$scratch/cfg" "$node:/tmp/kube-bench-lab/cfg"
+docker exec "$node" mkdir -p /opt/kube-bench-lab
+docker cp "$scratch/kube-bench" "$node:/opt/kube-bench-lab/kube-bench"
+docker cp "$scratch/cfg" "$node:/opt/kube-bench-lab/cfg"
 kubernetes_version=$(docker exec "$node" kubelet --version)
 [[ "$kubernetes_version" =~ ^Kubernetes[[:space:]]v([0-9]+\.[0-9]+)\. ]]
 minor=${BASH_REMATCH[1]}
@@ -44,8 +44,8 @@ echo "Scanning $kubernetes_version on the dedicated Kind control-plane node"
 mkdir -p labs/security/results
 report=labs/security/results/kube-bench-kind.json
 rm -f "$report"
-docker exec "$node" /tmp/kube-bench-lab/kube-bench run \
-  --config-dir /tmp/kube-bench-lab/cfg --config /tmp/kube-bench-lab/cfg/config.yaml \
+docker exec "$node" /opt/kube-bench-lab/kube-bench run \
+  --config-dir /opt/kube-bench-lab/cfg --config /opt/kube-bench-lab/cfg/config.yaml \
   --version "$minor" --targets master,controlplane,etcd,node,policies --json --exit-code 0 > "$scratch/bench.json"
 python3 labs/security/summarize.py kube-bench "$scratch/bench.json" "$kubernetes_version"
 cp "$scratch/bench.json" "$report"
