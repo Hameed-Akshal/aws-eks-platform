@@ -2,6 +2,10 @@
 # STAGE environment inputs.
 # =============================================================================
 locals {
+  # LAB-003 uses a separate disposable cluster outside live run-all.
+  network_lab_mode = "off" # off | cilium | hubble
+  network_lab_ui   = false
+
   # LAB-002. Only dev and isolated stage support baseline or mesh.
   mesh_lab_mode = "off"
   mesh_kiali    = true

@@ -91,6 +91,11 @@ jobs:
 
       - name: Helm lint & template
         run: |
+          flow=terraform/modules/17-cilium-hubble
+          python3 -B "$flow/tests/test_verdicts.py"
+          helm lint "$flow/chart"
+          helm template flow-lab "$flow/chart" --namespace flow-lab > /tmp/flow-policy.yaml
+          helm template flow-lab "$flow/chart" --namespace flow-lab --set hubble=true,ui=true > /tmp/flow-ui.yaml
           lab=terraform/modules/16-istio-kiali/chart
           helm lint "$lab"
           helm template mesh-lab "$lab" -n mesh-lab > /tmp/lab-baseline.yaml
@@ -108,6 +113,7 @@ jobs:
       - name: Validate manifests
         run: |
           kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml /tmp/lab-baseline.yaml /tmp/lab-mesh.yaml
+          kubeconform -strict -summary /tmp/flow-policy.yaml /tmp/flow-ui.yaml
           kubeconform -strict -ignore-missing-schemas -summary kubernetes/color-app.yaml
 
   k6-baseline:

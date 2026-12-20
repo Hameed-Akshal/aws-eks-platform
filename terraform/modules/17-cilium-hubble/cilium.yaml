@@ -1,0 +1,28 @@
+# AWS owns primary interfaces, pod IPs and SNAT. Retain kube-proxy.
+cni:
+  chainingMode: aws-cni
+  exclusive: false
+  iptablesRemoveAWSRules: false
+enableIPv4Masquerade: false
+routingMode: native
+kubeProxyReplacement: false
+policyEnforcementMode: default
+k8sNetworkPolicy:
+  enabled: true
+l7Proxy: false
+envoy:
+  enabled: false
+hubble:
+  tls:
+    enabled: true
+    auto:
+      enabled: true
+      method: cronJob
+  relay:
+    service:
+      type: ClusterIP
+  ui:
+    service:
+      type: ClusterIP
+    ingress:
+      enabled: false
