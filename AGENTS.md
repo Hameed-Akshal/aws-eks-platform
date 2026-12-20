@@ -90,6 +90,12 @@ kubeconform -strict -ignore-missing-schemas /tmp/color-app.rendered.yaml
 CI validates rendered Helm and Kubernetes YAML with `helm lint`, `helm template`, and
 `kubeconform -strict -ignore-missing-schemas`.
 
+### Color app load tests
+
+Run `python3 labs/k6/run.py` for a local baseline and
+`python3 -B -m unittest discover -s labs/k6 -v` for the regression suite.
+Use k6 v2.4.0. CI uses only loopback. See `labs/k6/README.md` before live runs.
+
 ### Image build and verification
 
 Each app image is built from `apps/<color>/` and serves its color path on port 8080. CI tests

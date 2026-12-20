@@ -283,6 +283,13 @@ preview and resilient overlays from the raw Kubernetes manifests. Practice
 patching replicas, checking Service selectors, spreading pods across hosts
 and limiting voluntary disruptions without provisioning AWS resources.
 
+## Grafana k6
+
+The [color app runner](labs/k6/README.md) drives the same three paths at
+a fixed aggregate rate. Run it locally or use a confirmed dev or stage
+lab. CI runs against temporary loopback pages. k6 runs outside the cluster
+and requires no Terraform toggle.
+
 ## Planned cloud-native tools
 
 These tools have no enablement flags in this branch. Follow the
@@ -290,7 +297,6 @@ These tools have no enablement flags in this branch. Follow the
 
 | Tool | What to practice | What to compare |
 |---|---|---|
-| Grafana k6 | Generate bounded HTTP traffic and assert expected content. | Client latency and errors against ingress metrics. |
 | Istio | Configure service identity, mTLS and weighted routes. | Request success and latency before and after enrollment. |
 | Kiali | Inspect mesh traffic graphs and routing configuration. | Observed service edges against intended destinations. |
 | Cilium | Evaluate eBPF networking and policy enforcement on EKS. | DNS, pod addressing and isolation against the VPC CNI baseline. |

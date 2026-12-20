@@ -33,7 +33,7 @@ requires an isolated target and a named operator before live execution.
 
 | Ticket | Status | Deliverable | Acceptance evidence |
 |---|---|---|---|
-| LAB-001 | Planned | Grafana k6 baseline | Repeatable per-color checks, rate cap and latency/error summary. |
+| LAB-001 | Implemented, live run pending | [Grafana k6 baseline](labs/k6/README.md) | Loopback page checks and early-stop tests passed. Capture a dev report and confirm traffic returns to baseline. |
 | LOG-001 | Implemented, runtime checks pending | [Loki and Elastic trial](docs/logging-backends.md) | Four modes tested offline. Measure live delivery, cost and rollback in stage. |
 | LAB-002 | Planned | Istio and Kiali sandbox | Verified mTLS, measured traffic split and successful route rollback. |
 | LAB-003 | Planned | Cilium and Hubble trial | Reviewed VPC CNI design, DNS checks and both allowed and denied flows. |

@@ -2,14 +2,15 @@
 
 ## Cloud-native learning path
 
-The logging modules are implemented. Live validation and the other four
-experiments remain planned. Start with an isolated dev workload. Keep each
+The k6 loopback baseline and logging modules are implemented. Live measurement,
+mesh, networking and recovery exercises remain planned. Start with local
+pages before testing an isolated dev workload. Keep each
 experiment independently optional and disabled by default. Record results in
 the [work tickets](nextsteps.md) before moving to the next phase.
 
 | Order | Experiment | Evidence to collect | Stop and restore |
 |---|---|---|---|
-| LAB-001 | Grafana k6 | For each color path, check the body and status, then record throughput, p95 latency and failure rate under a fixed request rate. | Stop the generator at the agreed time or error limit. Verify traffic returns to baseline. |
+| LAB-001 | [Grafana k6 baseline](labs/k6/README.md) | For each color path, check the body and status, then record throughput, p95 latency and failure rate under a fixed request rate. | Stop the generator at the agreed time or error limit. Verify traffic returns to baseline. |
 | LOG-001 | [Loki and Elastic comparison](docs/logging-backends.md) | Replay the k6 baseline in stage. Compare delivery, query latency, recovery and cost at equal retention. | Drain queues and restore the last healthy configuration if either destination fails. |
 | LAB-002 | Istio + Kiali | Compare the same k6 run before and after mesh enrollment. Confirm mTLS and compare observed request counts with a proposed 70/20/10 split. | Restore the original route, remove lab enrollment and verify all three paths. |
 | LAB-003 | Cilium + Hubble | On a disposable cluster, test an allowed HTTP request and a denied connection. Match each verdict to its source and destination. | Stop if DNS, pod IP allocation or service routing regresses. Recreate the test cluster from the known-good configuration. |
@@ -17,7 +18,8 @@ the [work tickets](nextsteps.md) before moving to the next phase.
 
 ### Design decisions before deployment
 
-- **Load** — agree on a dev endpoint, maximum rate, duration and abort threshold.
+- **Load** — start at 3 requests/s total for 10 seconds. Confirm a dedicated dev host,
+  time window and error threshold before running outside loopback.
   Keep synthetic measurements separate from the [availability SLO](monitoring/slo/README.md).
 - **Logging** — use one environment selector for `none`, `loki`, `elastic` or
   `both`. Dev uses `none`. Stage and production use `both`.

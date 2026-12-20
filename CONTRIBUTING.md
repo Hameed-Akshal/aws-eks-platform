@@ -179,6 +179,20 @@ are configured.
 - Slack/PagerDuty CI notifications on apply success/failure
 - `dorny/paths-filter` to plan only the changed environment
 
+## k6 baseline checks
+
+After changing a color page or the [load test](labs/k6/README.md), run:
+
+```sh
+python3 -B -m unittest discover -s labs/k6 -v
+python3 labs/k6/run.py
+```
+
+CI verifies the k6 v2.4.0 archive checksum and runs only loopback tests.
+The Actions summary shows each color separately. Check the exit status,
+dropped iterations and all three rows. Keep remote targets and credentials
+out of PR inputs. Live evidence belongs in a separate dev or stage review.
+
 ## Experiment review
 
 For each [roadmap experiment](ROADMAP.md#cloud-native-learning-path), include

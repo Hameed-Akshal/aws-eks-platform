@@ -28,8 +28,8 @@ or Kubernetes context and is suitable for pull requests from forks.
 4. Demonstrate isolation and cleanup with two simultaneous PRs before rollout.
    No stage or production access.
 
-## Future load testing
+## Load testing boundary
 
-The [k6 baseline](../ROADMAP.md#cloud-native-learning-path) needs a reachable, approved dev target. An offline
+The [k6 baseline](../labs/k6/README.md) runs against loopback in CI. A live test needs a dedicated approved host. An offline
 render produces no test URL. If previews become live, bind tests to the
 specific preview, stop traffic before cleanup and reject arbitrary PR URLs.

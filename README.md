@@ -15,7 +15,13 @@ you look up logs by app and time in Grafana. Elastic adds indexed field
 search through Kibana. Stage and production select both destinations. Dev disables
 additional application log forwarding by default.
 
-**Planned learning path** — Grafana k6, the Loki and Elastic comparison,
+## Run your first performance check
+
+With Python 3.9+ and k6 v2.4.0 on PATH, run `python3 labs/k6/run.py`.
+The [k6 lab](labs/k6/README.md) serves the three pages on loopback and reports
+throughput, p95 latency and failures for each color. It needs no EKS access.
+
+**Learning path** — Grafana k6, the Loki and Elastic comparison,
 Istio and Kiali, Cilium and Hubble, then Chaos Mesh. See the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for rollout criteria.
 Before rollout, review the [Elastic prerequisites](terraform/modules/14-elastic-stack/README.md)
