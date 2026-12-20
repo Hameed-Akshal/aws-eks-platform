@@ -9,17 +9,17 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/03-node-group"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/03-node-group"
 }
 
 dependency "vpc" {
-  config_path                             = "../vpc"
+  config_path                             = "${get_original_terragrunt_dir()}/../vpc"
   mock_outputs                            = { private_subnet_ids = ["subnet-mock-a", "subnet-mock-b"] }
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }
 
 dependency "eks" {
-  config_path                             = "../eks"
+  config_path                             = "${get_original_terragrunt_dir()}/../eks"
   mock_outputs                            = { cluster_name = "${local.env.environment}-${local.env.eks_name}" }
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }

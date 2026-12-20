@@ -9,7 +9,7 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/12-security-services"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/12-security-services"
 }
 
 skip = !lookup(local.env, "enable_security_services", false)

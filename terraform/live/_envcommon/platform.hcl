@@ -5,11 +5,11 @@ locals {
 }
 
 terraform {
-  source = "${get_parent_terragrunt_dir()}/../modules/06-platform"
+  source = "${dirname(find_in_parent_folders("terragrunt.hcl"))}/../modules/06-platform"
 }
 
 dependency "eks" {
-  config_path = "../eks"
+  config_path = "${get_original_terragrunt_dir()}/../eks"
   mock_outputs = {
     cluster_name                       = "${local.env.environment}-${local.env.eks_name}"
     cluster_endpoint                   = "https://mock.eks.amazonaws.com"
@@ -19,13 +19,13 @@ dependency "eks" {
 }
 
 dependency "node_group" {
-  config_path                             = "../node-group"
+  config_path                             = "${get_original_terragrunt_dir()}/../node-group"
   mock_outputs                            = { node_group_name = "general" }
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
 }
 
 dependency "addons" {
-  config_path                             = "../addons"
+  config_path                             = "${get_original_terragrunt_dir()}/../addons"
   mock_outputs                            = {}
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "init"]
   skip_outputs                            = true
