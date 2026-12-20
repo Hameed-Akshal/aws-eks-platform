@@ -6,10 +6,19 @@ cluster=color-app-local
 namespace=color-app-local
 colors=(green red yellow)
 
-case "${1:-}" in
-  down) kind delete cluster --name "$cluster"; exit ;;
-  up|smoke) ;;
-  *) echo "Usage: bash labs/kind/lab.sh {up|smoke|down}" >&2; exit 2 ;;
+mode=${1:-}
+tag=kind-local
+case "$mode" in
+  gitops-*) cluster=color-app-gitops ;;
+esac
+case "$mode" in
+  down|gitops-down) kind delete cluster --name "$cluster"; exit ;;
+  up|smoke|gitops-smoke) ;;
+  gitops-prepare)
+    tag=${2:-}
+    [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a Git commit SHA" >&2; exit 2; }
+    ;;
+  *) echo "Usage: bash labs/kind/lab.sh {up|smoke|down|gitops-prepare SHA|gitops-smoke|gitops-down}" >&2; exit 2 ;;
 esac
 
 scratch=$(mktemp -d)
@@ -30,7 +39,7 @@ export KUBECONFIG="$scratch/kubeconfig"
 
 clusters=$(kind get clusters)
 if ! grep -Fxq "$cluster" <<< "$clusters"; then
-  if [[ "$1" == smoke ]]; then
+  if [[ "$mode" == *smoke ]]; then
     echo "Create the lab with bash labs/kind/lab.sh up first." >&2
     exit 1
   fi
@@ -39,14 +48,15 @@ else
   kind get kubeconfig --name "$cluster" > "$KUBECONFIG"
 fi
 
-if [[ "$1" == up ]]; then
+if [[ "$mode" == up || "$mode" == gitops-prepare ]]; then
   images=()
   for color in "${colors[@]}"; do
-    image="color-app-${color}:kind-local"
+    image="color-app-${color}:$tag"
     docker build --tag "$image" "apps/$color"
     images+=("$image")
   done
   kind load docker-image "${images[@]}" --name "$cluster"
+  [[ "$mode" != gitops-prepare ]] || exit 0
   helm upgrade --install color-app-local helm/app --namespace default \
     --values labs/kind/values.yaml --wait --timeout 180s
   # Reload local tags even when the rendered pod template is unchanged.

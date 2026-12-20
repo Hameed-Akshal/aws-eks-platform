@@ -1,0 +1,38 @@
+{{- $revision := required "revision must be a published Git commit SHA" .Values.revision }}
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: local-color-app
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - environment: local
+            namespace: color-app-local
+  template:
+    metadata:
+      name: '{{ "{{ .environment }}" }}-color-app'
+    spec:
+      project: local-color-app
+      source:
+        repoURL: {{ .Values.repoURL | quote }}
+        targetRevision: {{ $revision | quote }}
+        path: helm/app
+        helm:
+          releaseName: color-app-local
+          valueFiles:
+            - ../../labs/kind/values.yaml
+          parameters:
+            - name: imageTag
+              value: {{ $revision | quote }}
+              forceString: true
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ "{{ .namespace }}" }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true

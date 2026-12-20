@@ -5,7 +5,7 @@ Single source of truth for repository implementation, runtime validation, blocke
 ## Implementation without AWS
 
 Follow the [ten-step implementation order](ROADMAP.md#implementation-order-without-an-aws-account),
-starting with the [Kind lab](labs/kind/README.md). Its smoke test verifies all three color paths. Use the local acceptance checks to record progress.
+starting with the [Kind lab](labs/kind/README.md). Its smoke test verifies all three color paths. Step 2 uses the [local GitOps lab](labs/gitops/README.md) to verify the same paths through one Argo CD Application. Use the local acceptance checks to record progress.
 
 ## Active and blocked
 

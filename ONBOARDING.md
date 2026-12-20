@@ -15,7 +15,7 @@ making changes. Read this first, then dip into the others as needed.
 
 ## Choose your starting point
 
-Use the [Kind lab](labs/kind/README.md) for a first local Kubernetes deployment.
+Use the [Kind lab](labs/kind/README.md) for a first local Kubernetes deployment. Continue with the [local Argo CD lab](labs/gitops/README.md) to sync all three colors from Git.
 
 - **Without an AWS account**, run the [local checks](docs/aws-prerequisites.md#work-without-aws)
   and explore the sample data. Stop before the live provisioning exercise.
