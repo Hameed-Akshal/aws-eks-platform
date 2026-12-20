@@ -2,6 +2,11 @@
 
 Single source of truth for repository implementation, runtime validation, blockers, and deferred decisions.
 
+## Implementation without AWS
+
+Follow the [ten-step implementation order](ROADMAP.md#implementation-order-without-an-aws-account),
+starting with Kind. Use the local acceptance checks to record progress.
+
 ## Active and blocked
 
 Open work comes first. A merged code change does not close a separate runtime-validation ticket.

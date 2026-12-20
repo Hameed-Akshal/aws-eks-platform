@@ -1,5 +1,29 @@
 # Roadmap
 
+## Implementation order without an AWS account
+
+Follow this sequence while `AWS_DEPLOYMENT_ENABLED` is set to `false`.
+Use Kind and offline CI to validate each step. Record results in
+[work tickets](nextsteps.md). Keep AWS runtime verification open until
+the relevant checks have run on EKS.
+
+| Order | Deliverable | Local acceptance check |
+|---|---|---|
+| 1 | Kind local Kubernetes platform | Create a cluster, load the color-app image locally, deploy the Helm chart and verify the three color paths. |
+| 2 | Argo CD ApplicationSets | Generate applications from local configuration and verify sync to the intended namespaces. |
+| 3 | Argo Rollouts | Run a canary rollout and demonstrate promotion and rollback. |
+| 4 | Gateway API | Route the three color paths with HTTPRoute and verify routing on Kind. |
+| 5 | Kubescape and kube-bench | Scan manifests with Kubescape and record the kube-bench checks applicable to Kind. |
+| 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
+| 7 | OpenTelemetry instrumentation | Emit application traces and metrics and verify receipt by a local collector. |
+| 8 | Blackbox Exporter and Sloth | Probe the local app, generate SLO rules and validate error-budget behavior. |
+| 9 | Backstage | Register the color app in the local catalog and exercise a software template. |
+| 10 | Crossplane | Exercise a self-service API with local or simulated resources. |
+
+Adapt existing labs to local Kubernetes where useful. Use separate disposable
+clusters for Cilium and Chaos Mesh exercises. Track EKS-specific results
+under the existing lab tickets.
+
 ## Cloud-native learning path
 
 The k6 runner, logging modules, mesh, networking and recovery labs are implemented.
