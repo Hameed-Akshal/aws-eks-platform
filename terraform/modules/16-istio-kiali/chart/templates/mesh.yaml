@@ -1,0 +1,67 @@
+{{- if .Values.mesh }}
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: {name: strict, namespace: mesh-lab}
+spec:
+  mtls: {mode: STRICT}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: client-only, namespace: mesh-lab}
+spec:
+  selector:
+    matchLabels: {role: backend}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/mesh-lab/sa/mesh-client"]
+      to:
+        - operation:
+            methods: ["GET"]
+            ports: ["8080"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: split, namespace: mesh-lab}
+spec:
+  hosts: [mesh-green.mesh-lab.svc.cluster.local]
+  exportTo: ["."]
+  http:
+    - match:
+        - uri: {exact: /split}
+      retries: {attempts: 0}
+      route:
+        {{- range $color, $weight := .Values.weights }}
+        - destination: {host: mesh-{{ $color }}.mesh-lab.svc.cluster.local}
+          weight: {{ $weight }}
+        {{- end }}
+    - route:
+        - destination: {host: mesh-green.mesh-lab.svc.cluster.local}
+{{ range $color, $_ := .Values.weights }}
+---
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: {name: mesh-{{ $color }}, namespace: mesh-lab}
+spec:
+  host: mesh-{{ $color }}.mesh-lab.svc.cluster.local
+  exportTo: ["."]
+  trafficPolicy:
+    tls: {mode: ISTIO_MUTUAL}
+{{ end }}
+{{- if .Values.monitor }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: mesh-proxies
+  namespace: mesh-lab
+  labels: {release: kube-prometheus-stack}
+spec:
+  selector:
+    matchLabels: {sidecar.istio.io/inject: "true"}
+  podMetricsEndpoints:
+    - port: http-envoy-prom
+      path: /stats/prometheus
+{{- end }}
+{{- end }}

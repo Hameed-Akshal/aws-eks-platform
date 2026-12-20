@@ -1,0 +1,8 @@
+mesh: false
+monitor: false
+weights: {green: 70, red: 20, yellow: 10}
+image: ghcr.io/nginx/nginx-unprivileged:1.31.11-alpine3.24@sha256:49e1d0154e09907c0042c8ac6c48b760c3f1a36d0859bbe29be7738134d794b8
+pages:
+  green: "<title>Green</title>"
+  red: "<title>Red</title>"
+  yellow: "<title>Yellow</title>"

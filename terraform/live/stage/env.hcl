@@ -2,6 +2,11 @@
 # STAGE environment inputs.
 # =============================================================================
 locals {
+  # LAB-002. Only dev and isolated stage support baseline or mesh.
+  mesh_lab_mode = "off"
+  mesh_kiali    = true
+  mesh_weights  = { green = 70, red = 20, yellow = 10 }
+
   # ---- Core / naming ----
   environment        = "stage"
   region             = "us-east-2"

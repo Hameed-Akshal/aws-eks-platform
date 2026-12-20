@@ -5,6 +5,11 @@ import { check } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
 const colors = ['green', 'red', 'yellow'];
+const split = __ENV.LAB_SPLIT === 'true';
+const observed = {};
+if (split) {
+  for (const color of colors) observed[color] = new Counter(color + '_hits');
+}
 const origin = __ENV.LAB_ORIGIN;
 const environment = __ENV.LAB_ENV;
 const rate = Number(__ENV.LAB_RPS);
@@ -21,7 +26,7 @@ if (!Number.isInteger(rate) || rate < 1 || rate > 30 ||
 const local = environment === 'local' && /^http:\/\/127\.0\.0\.1:[0-9]+$/.test(origin);
 const lab = ['dev', 'stage'].includes(environment) &&
   /^https:\/\/[a-z0-9.-]+$/.test(origin) && origin === 'https://' + __ENV.LAB_CONFIRM_HOST;
-if (!(local || lab)) throw new Error('Missing or unconfirmed LAB-001 target');
+if (!(local || lab) || (split && !local)) throw new Error('Missing or unconfirmed LAB-001 target');
 
 const failed = new Rate('lab_failed');
 const metrics = {};
@@ -30,7 +35,7 @@ const thresholds = {
   lab_failed: [errorGate],
   dropped_iterations: ['count==0'],
 };
-for (const color of colors) {
+for (const color of (split ? ['split'] : colors)) {
   metrics[color] = {
     requests: new Counter(color + '_requests'),
     duration: new Trend(color + '_latency_ms', true),
@@ -61,14 +66,18 @@ export default function () {
   // k6 can schedule an iteration exactly on the duration boundary.
   const index = exec.scenario.iterationInTest;
   if (index >= rate * seconds) return;
-  const color = colors[index % colors.length];
-  const path = '/' + color + '/index.html';
+  const color = split ? 'split' : colors[index % colors.length];
+  const path = split ? '/split' : '/' + color + '/index.html';
   const response = http.get(origin + path, {
     tags: { color, name: path }, timeout: '3s',
     headers: { 'X-Synthetic-Test': 'LAB-001', 'User-Agent': 'color-app-k6/LAB-001' },
   });
   const title = /<title>\s*([^<]+?)\s*<\/title>/i.exec(response.body || '');
-  const correct = Boolean(title && title[1].toLowerCase() === color);
+  const actual = title && title[1].toLowerCase();
+  const correct = split ? colors.includes(actual) : actual === color;
+  if (split) {
+    for (const name of colors) observed[name].add(response.status === 200 && actual === name ? 1 : 0);
+  }
   const ok = check(response, {
     'HTTP 200': r => r.status === 200,
     'expected color title': () => correct,

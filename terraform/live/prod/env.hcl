@@ -3,6 +3,11 @@
 # single-environment config (account 462223589569, rifathtech.com, ACM cert).
 # =============================================================================
 locals {
+  # LAB-002. Only dev and isolated stage support baseline or mesh.
+  mesh_lab_mode = "off"
+  mesh_kiali    = false
+  mesh_weights  = { green = 70, red = 20, yellow = 10 }
+
   # ---- Core / naming ----
   environment        = "prod"
   region             = "us-east-2"

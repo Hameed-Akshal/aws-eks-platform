@@ -35,7 +35,7 @@ requires an isolated target and a named operator before live execution.
 |---|---|---|---|
 | LAB-001 | Implemented, live run pending | [Grafana k6 baseline](labs/k6/README.md) | Loopback page checks and early-stop tests passed. Capture a dev report and confirm traffic returns to baseline. |
 | LOG-001 | Implemented, runtime checks pending | [Loki and Elastic trial](docs/logging-backends.md) | Four modes tested offline. Measure live delivery, cost and rollback in stage. |
-| LAB-002 | Planned | Istio and Kiali sandbox | Verified mTLS, measured traffic split and successful route rollback. |
+| LAB-002 | Implemented, live run pending | [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) | Verified mTLS, measured traffic split and successful route rollback. |
 | LAB-003 | Planned | Cilium and Hubble trial | Reviewed VPC CNI design, DNS checks and both allowed and denied flows. |
 | LAB-004 | Planned | Chaos Mesh recovery drill | Bounded single-replica fault, alert timeline and full recovery. |
 

@@ -1,0 +1,124 @@
+{{- range $color := list "green" "red" "yellow" "client" }}
+{{- $client := eq $color "client" }}
+{{- $name := printf "mesh-%s" $color }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: mesh-lab
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  namespace: mesh-lab
+data:
+  {{- if not $client }}
+  index.html: |
+{{ index $.Values.pages $color | indent 4 }}
+  {{- end }}
+  default.conf: |
+    server {
+      listen 8080;
+      location = /healthz { return 200 "ok"; }
+      {{- if $client }}
+      {{- range $dest := list "green" "red" "yellow" }}
+      location = /{{ $dest }}/index.html { proxy_pass http://mesh-{{ $dest }}.mesh-lab.svc.cluster.local; }
+      {{- end }}
+      location = /split { proxy_pass http://mesh-green.mesh-lab.svc.cluster.local; }
+      {{- else }}
+      root /etc/nginx/conf.d;
+      location = /split { default_type text/html; try_files /index.html =404; }
+      location = /{{ $color }}/index.html { try_files /index.html =404; }
+      {{- end }}
+      location / { return 404; }
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: mesh-lab
+  labels: {app: {{ $name }}}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 80, targetPort: 8080}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: mesh-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels:
+        app: {{ $name }}
+        version: v1
+        role: {{ ternary "client" "backend" $client }}
+        sidecar.istio.io/inject: {{ $.Values.mesh | quote }}
+      annotations:
+        checksum/pages: {{ $.Values.pages | toJson | sha256sum | quote }}
+        checksum/chart: {{ $.Values.revision | default "local" | quote }}
+    spec:
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: nginx
+          image: {{ $.Values.image | quote }}
+          imagePullPolicy: Always
+          command: ["nginx", "-g", "daemon off;"]
+          ports:
+            - {name: http, containerPort: 8080}
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8080}
+          livenessProbe:
+            httpGet: {path: /healthz, port: 8080}
+          volumeMounts:
+            - {name: config, mountPath: /etc/nginx/conf.d, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: {{ $name }}}
+        - name: tmp
+          emptyDir: {sizeLimit: 32Mi}
+{{ end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: lab-ingress, namespace: mesh-lab}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: mesh-client}
+      ports: [{port: 8080}]
+    {{- if and .Values.mesh .Values.monitor }}
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-prometheus-stack}
+      ports: [{port: 15090}]
+    {{- end }}

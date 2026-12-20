@@ -232,3 +232,7 @@ ECK_CHART="$chart_dir/eck-operator" python3 terraform/modules/15-log-forwarding/
 
 Rendering checks the ECK schemas and installed routes. Confirm real log
 delivery, image availability, certificate trust and snapshot recovery in stage.
+
+## Mesh lab checks
+
+Follow the [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) isolation rules. Run `python3 terraform/tests/logging_routes.py` with Terragrunt on PATH. From module 16 run `terraform init -backend=false` and `terraform test` with Terraform 1.7+ for mock providers. CI renders both chart modes. Validate Istio resources separately with `helm template mesh-lab chart --set mesh=true,monitor=true | istioctl validate -f -`.

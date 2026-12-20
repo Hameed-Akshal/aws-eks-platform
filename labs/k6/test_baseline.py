@@ -11,6 +11,20 @@ import run
 
 
 class Limits(unittest.TestCase):
+    def test_mesh_restrictions(self):
+        with patch.dict(os.environ, {"CI": "true"}), contextlib.redirect_stderr(io.StringIO()):
+            for flags in (["--mesh-lab"], ["--split"]):
+                with self.assertRaises(SystemExit):
+                    run.parse(flags)
+
+    def test_split_rollback(self):
+        args = run.parse(["--seconds", "3"])
+        args.split = True
+        with run.fixture({"/split": (200, b"<title>Green</title>")}) as url, tempfile.TemporaryDirectory() as tmp:
+            result = run.report(args, *run.run(args, url, Path(tmp)))
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["observed"], {"green": result["requests"], "red": 0, "yellow": 0})
+
     def test_bounds(self):
         for option, value in [("--rate", "0"), ("--rate", "31"), ("--seconds", "121"),
                               ("--p95-ms", "0"), ("--error-percent", "11"),
