@@ -103,6 +103,11 @@ def inventory():
         pinned(name, repo, pattern)
     for repo in ("grafana/k6", "rhysd/actionlint", "yannh/kubeconform"):
         pinned(repo.split("/")[1], repo, re.escape(repo) + r"/releases/download/v([\d.]+)/")
+    for name, repo, script in (
+        ("kubescape", "kubescape/kubescape", "scan-manifests.sh"),
+        ("kube-bench", "aquasecurity/kube-bench", "bench-kind.sh"),
+    ):
+        pinned(name, repo, r"^version=([\d.]+)$", (ROOT / "labs/security" / script).read_text())
     actions = {}
     for ref in re.findall(r'^\s*(?:- )?uses:\s*([^\n]+)', workflows, re.M):
         if ref.startswith("./"):
@@ -171,7 +176,7 @@ OWNERS = {
     "tools": "python curl",
     "runner": "aws-cli jq",
     "kubernetes": "kustomize",
-    "ci": "helm kubectl velero-cli checkov actionlint kubeconform cosign tflint tfsec gitleaks trivy infracost docker buildx",
+    "ci": "helm kubectl velero-cli checkov actionlint kubeconform cosign tflint tfsec gitleaks trivy infracost docker buildx kubescape kube-bench",
 }
 
 

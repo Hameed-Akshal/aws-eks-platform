@@ -14,6 +14,13 @@ and demonstrated by a small three-color application in Amazon ECR.
 Deploy and test the three color apps on a Docker-backed cluster without AWS.
 See the [Kind lab](labs/kind/README.md). The [local GitOps lab](labs/gitops/README.md) deploys the same chart through Argo CD. The [Rollouts lab](labs/rollouts/README.md) exercises canary promotion and abort on a separate Kind cluster. The [Gateway API lab](labs/gateway/README.md) routes the three colors through one HTTP listener.
 
+## Local Kubernetes security checks
+
+Run Kubescape against the default, local, Rollouts and Gateway Helm renders.
+Run kube-bench against a disposable Kind node to review applicable CIS checks.
+GitHub Actions publishes findings in the job summary. Both tools work without
+AWS. See the [local security runbook](labs/security/README.md).
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable
