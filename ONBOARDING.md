@@ -94,6 +94,9 @@ out the order.
 
 ## 3. A change's journey (read this twice)
 
+Cloud steps below require [AWS workflow opt-in](docs/aws-prerequisites.md#enable-aws-workflows).
+Leave `AWS_DEPLOYMENT_ENABLED=false` to run the account-free checks only.
+
 ### Infrastructure change (e.g. bump node size, enable an add-on)
 1. Branch, edit `terraform/live/<env>/env.hcl` (or a module), push, open a **PR**.
 2. CI runs automatically:
@@ -110,7 +113,7 @@ out the order.
    workflow **manually** with that image tag (see recipes).
 
 > Why two steps for apps? Building an image and deciding *where* to run it are separate
-> concerns. Dev is automatic; stage/prod are deliberate.
+> concerns. After AWS opt-in, dev is automatic and stage/prod require approval.
 
 The full CI/CD picture (triggers, jobs, approvals) is the **sequence diagram in
 [README §1](README.md)** and the **table in [CONTRIBUTING §CI scenarios](CONTRIBUTING.md)**.
@@ -176,7 +179,7 @@ See the troubleshooting table in [CONTRIBUTING §8](CONTRIBUTING.md).
 
 | Env | Purpose | Apply on merge | Typical config |
 |---|---|---|---|
-| **dev** | fast iteration | automatic | spot nodes, 1 NAT, minimal platform add-ons |
+| **dev** | fast iteration | automatic when enabled | spot nodes, 1 NAT, minimal platform add-ons |
 | **stage** | prod-like validation | needs approval | on-demand, HA NAT, some add-ons on |
 | **prod** | production | needs approval | HA, all add-ons on, real domains/certs |
 
@@ -242,7 +245,7 @@ node limit can increase costs if the cluster scales up.
 
 **5) What happens after merge**
 
-A Terraform change on main triggers **Apply dev**. Confirm that it succeeds
+A Terraform change on main runs **Apply dev** only when `AWS_DEPLOYMENT_ENABLED=true`. Confirm that it succeeds
 before testing the cluster. Stage and production require separate promotion
 PRs and manual dispatch.
 

@@ -23,11 +23,34 @@ You can also run the [k6 loopback exercise](../labs/k6/README.md) and
 review the [weekly update report](maintenance-branches.md#weekly-update-report).
 These checks do not create AWS resources or verify a live deployment.
 
-Stop before Terragrunt live initialization, planning or applying. The live
-configuration uses S3 state and DynamoDB locking. Avoid dispatching AWS
-workflows or merging changes that trigger deployments until setup is complete.
-A Terraform change merged into main triggers **Apply dev** automatically.
-Missing credentials can fail that job even when all PR checks pass.
+## Enable AWS workflows
+
+AWS jobs default to **skipped**. In GitHub open **Settings → Secrets and
+variables → Actions → Variables**. Use a repository variable named
+`AWS_DEPLOYMENT_ENABLED`. Keep it set to `false` while working without AWS.
+An unset value also skips AWS jobs. Check inherited organization variables
+before removing an explicit repository override.
+
+| Setting | What runs |
+|---|---|
+| `false` or unset | Applicable PR checks, local image builds and scans, offline smoke tests, dependency checks and release reports |
+| `true` | Also permits cloud jobs under their existing triggers, approvals and branch restrictions |
+
+The switch covers Terragrunt plan, apply and destroy, plan policy, drift,
+ECR publishing, app and Helm deployments, policy deployment, runtime
+verification, MSK, security services and backup/restore verification.
+A workflow can appear in Actions with skipped jobs. A skipped job provides
+no evidence of AWS authentication or deployment.
+
+Complete the checklist below before enabling **any** cloud jobs. Then set
+the repository variable to `true` for future runs. This also enables
+eligible automatic dev deployments on subsequent merges. Stage and prod
+still require promotion approvals. Restore `false` to stop future AWS jobs.
+Review queued and running jobs separately. The switch does not tear down
+resources or prevent local commands from accessing AWS.
+
+While working without an account, skip live Terragrunt initialization,
+planning and applying. They use S3 state and DynamoDB locking.
 
 ## Before the first dev deployment
 

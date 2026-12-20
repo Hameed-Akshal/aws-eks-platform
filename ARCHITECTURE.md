@@ -77,7 +77,9 @@ validation files only. See `CONTRIBUTING.md` for deployment commands.
 flowchart LR
   pr[Pull request] --> checks[Checks, plans, policy]
   checks --> merge[Merge main]
-  merge --> dev[Dev]
+  merge --> gate{AWS_DEPLOYMENT_ENABLED}
+  gate -->|false or unset| skip[Skip cloud jobs]
+  gate -->|true| dev[Dev]
   dev --> stage{Stage approval}
   stage --> stageapply[Stage]
   stageapply --> prod{Production approval}

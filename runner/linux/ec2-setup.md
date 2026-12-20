@@ -62,7 +62,7 @@ helm version --short
 kubectl version --client
 ```
 
-Run workflows in order: `terragrunt-plan.yml`, `terraform-policy.yml`, `runtime-verify.yml`,
+After [enabling AWS workflows](../../docs/aws-prerequisites.md#enable-aws-workflows), run workflows in order: `terragrunt-plan.yml`, `terraform-policy.yml`, `runtime-verify.yml`,
 `security-services-verify.yml`, `backup-restore-verify.yml`, and `msk-verify.yml` when MSK is enabled.
 
 ## Network experiment isolation
