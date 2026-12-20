@@ -1,0 +1,37 @@
+name: Platform update report
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  push:
+    paths:
+      - 'tools/updates/**'
+      - '.github/workflows/tool-updates.yml'
+  pull_request:
+    paths:
+      - 'tools/updates/**'
+      - '.github/workflows/**'
+      - 'terraform/**'
+      - 'apps/**/Dockerfile'
+
+permissions:
+  contents: read
+
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check inventory and branch mapping offline
+        run: python3 -B tools/updates/test_updates.py
+      - name: Compare upstream releases
+        if: >-
+          github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/updates/ci')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/updates/check.py
