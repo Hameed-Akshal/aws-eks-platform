@@ -75,3 +75,7 @@ networkPolicy:
 
 # Pod Security Standards level enforced on the namespace (restricted|baseline|privileged).
 podSecurityStandard: restricted
+
+# Optional basic canary for green on the disposable Kind GitOps lab.
+rollouts:
+  enabled: false

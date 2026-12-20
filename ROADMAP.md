@@ -11,7 +11,7 @@ the relevant checks have run on EKS.
 |---|---|---|
 | 1 | [Kind local Kubernetes platform](labs/kind/README.md) | Build and load all three images, deploy the Helm chart and verify the color paths in the Kind smoke test. |
 | 2 | [Argo CD ApplicationSets and App of Apps](labs/gitops/README.md) | Verify the parent syncs one generated app containing all three colors on Kind. |
-| 3 | Argo Rollouts | Run a canary rollout and demonstrate promotion and rollback. |
+| 3 | [Argo Rollouts and Spec Kit pilot](labs/rollouts/README.md) | Promote a green canary, abort a separate candidate and verify the stable Service on Kind. |
 | 4 | Gateway API | Route the three color paths with HTTPRoute and verify routing on Kind. |
 | 5 | Kubescape and kube-bench | Scan manifests with Kubescape and record the kube-bench checks applicable to Kind. |
 | 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |

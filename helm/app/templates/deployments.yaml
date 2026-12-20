@@ -1,17 +1,34 @@
 {{- range $color := list "green" "red" "yellow" }}
 {{- $cfg := index $.Values $color }}
+{{- $canary := and $.Values.rollouts.enabled (eq $color "green") }}
 {{- $tag := $cfg.image.tag | default $.Values.imageTag | default $.Chart.AppVersion }}
 {{- $digest := $cfg.image.digest }}
 ---
+{{- if $canary }}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+{{- else }}
 apiVersion: apps/v1
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ $color }}-app
   namespace: {{ $.Values.namespace }}
   labels:
     app: {{ $color }}-app
 spec:
-  {{- if not $.Values.autoscaling.enabled }}
+  {{- if $canary }}
+  replicas: 2
+  strategy:
+    canary:
+      stableService: green-service
+      canaryService: green-canary
+      maxSurge: 1
+      maxUnavailable: 0
+      steps:
+        - setWeight: 50
+        - pause: {}
+  {{- else if not $.Values.autoscaling.enabled }}
   replicas: {{ $.Values.replicaCount }}
   {{- end }}
   selector:

@@ -10,15 +10,16 @@ mode=${1:-}
 tag=kind-local
 case "$mode" in
   gitops-*) cluster=color-app-gitops ;;
+  rollouts-*) cluster=color-app-rollouts ;;
 esac
 case "$mode" in
-  down|gitops-down) kind delete cluster --name "$cluster"; exit ;;
-  up|smoke|gitops-smoke) ;;
-  gitops-prepare)
+  down|gitops-down|rollouts-down) kind delete cluster --name "$cluster"; exit ;;
+  up|smoke|gitops-smoke|rollouts-smoke) ;;
+  gitops-prepare|rollouts-prepare)
     tag=${2:-}
     [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a Git commit SHA" >&2; exit 2; }
     ;;
-  *) echo "Usage: bash labs/kind/lab.sh {up|smoke|down|gitops-prepare SHA|gitops-smoke|gitops-down}" >&2; exit 2 ;;
+  *) echo "Usage: bash labs/kind/lab.sh {up|smoke|down}" >&2; exit 2 ;;
 esac
 
 scratch=$(mktemp -d)
@@ -48,7 +49,7 @@ else
   kind get kubeconfig --name "$cluster" > "$KUBECONFIG"
 fi
 
-if [[ "$mode" == up || "$mode" == gitops-prepare ]]; then
+if [[ "$mode" == up || "$mode" == *-prepare ]]; then
   images=()
   for color in "${colors[@]}"; do
     image="color-app-${color}:$tag"
@@ -56,7 +57,7 @@ if [[ "$mode" == up || "$mode" == gitops-prepare ]]; then
     images+=("$image")
   done
   kind load docker-image "${images[@]}" --name "$cluster"
-  [[ "$mode" != gitops-prepare ]] || exit 0
+  [[ "$mode" == up ]] || exit 0
   helm upgrade --install color-app-local helm/app --namespace default \
     --values labs/kind/values.yaml --wait --timeout 180s
   # Reload local tags even when the rendered pod template is unchanged.
@@ -66,7 +67,9 @@ if [[ "$mode" == up || "$mode" == gitops-prepare ]]; then
 fi
 
 for color in "${colors[@]}"; do
-  kubectl -n "$namespace" rollout status "deployment/$color-app" --timeout=120s
+  if [[ "$mode" != rollouts-smoke || "$color" != green ]]; then
+    kubectl -n "$namespace" rollout status "deployment/$color-app" --timeout=120s
+  fi
   kubectl -n "$namespace" port-forward --address 127.0.0.1 "service/$color-service" :80 \
     > "$scratch/forward.log" 2>&1 &
   forward_pid=$!
