@@ -28,6 +28,8 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
 
 ### Local checks before opening a PR
 
+Run the [Kind smoke test](labs/kind/README.md) when changing the application chart or images.
+
 Start at the repository root. [Local checks without AWS](docs/aws-prerequisites.md#work-without-aws)
 are available before account setup. Complete the [AWS prerequisites](docs/aws-prerequisites.md)
 before running a live plan or merging deployment changes.

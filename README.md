@@ -9,6 +9,11 @@ and demonstrated by a small three-color application in Amazon ECR.
 [Architecture](ARCHITECTURE.md) · [Onboarding](ONBOARDING.md) · [Contributing](CONTRIBUTING.md) ·
 [Tools](tools.md) · [Work tickets](nextsteps.md) · [Roadmap](ROADMAP.md)
 
+## Local Kubernetes
+
+Deploy and test the three color apps on a Docker-backed cluster without AWS.
+See the [Kind lab](labs/kind/README.md).
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

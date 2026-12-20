@@ -15,6 +15,8 @@ making changes. Read this first, then dip into the others as needed.
 
 ## Choose your starting point
 
+Use the [Kind lab](labs/kind/README.md) for a first local Kubernetes deployment.
+
 - **Without an AWS account**, run the [local checks](docs/aws-prerequisites.md#work-without-aws)
   and explore the sample data. Stop before the live provisioning exercise.
 - **With an authorized AWS account**, verify the [deployment prerequisites](docs/aws-prerequisites.md)

@@ -19,6 +19,8 @@ helm lint helm/app
 helm template color-app helm/app --set imageTag=dev > /dev/null
 ```
 
+With Docker running, you can also deploy the app using the [Kind lab](../labs/kind/README.md).
+
 You can also run the [k6 loopback exercise](../labs/k6/README.md) and
 review the [weekly update report](maintenance-branches.md#weekly-update-report).
 These checks do not create AWS resources or verify a live deployment.

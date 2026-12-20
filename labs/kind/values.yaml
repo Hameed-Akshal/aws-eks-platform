@@ -1,0 +1,22 @@
+namespace: color-app-local
+imageTag: kind-local
+replicaCount: 1
+green:
+  image:
+    repository: color-app-green
+red:
+  image:
+    repository: color-app-red
+yellow:
+  image:
+    repository: color-app-yellow
+ingress:
+  enabled: false
+autoscaling:
+  enabled: false
+pdb:
+  enabled: false
+topologySpread:
+  enabled: false
+networkPolicy:
+  enabled: false
