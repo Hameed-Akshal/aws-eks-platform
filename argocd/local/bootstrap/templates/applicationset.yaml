@@ -29,6 +29,10 @@ spec:
             - name: imageTag
               value: {{ $revision | quote }}
               forceString: true
+            {{- if .Values.gatewayEnabled }}
+            - name: gateway.enabled
+              value: "true"
+            {{- end }}
             {{- if .Values.rolloutsEnabled }}
             - name: rollouts.enabled
               value: "true"

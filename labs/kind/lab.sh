@@ -11,11 +11,12 @@ tag=kind-local
 case "$mode" in
   gitops-*) cluster=color-app-gitops ;;
   rollouts-*) cluster=color-app-rollouts ;;
+  gateway-*) cluster=color-app-gateway ;;
 esac
 case "$mode" in
-  down|gitops-down|rollouts-down) kind delete cluster --name "$cluster"; exit ;;
-  up|smoke|gitops-smoke|rollouts-smoke) ;;
-  gitops-prepare|rollouts-prepare)
+  down|gitops-down|rollouts-down|gateway-down) kind delete cluster --name "$cluster"; exit ;;
+  up|smoke|gitops-smoke|rollouts-smoke|gateway-smoke) ;;
+  gitops-prepare|rollouts-prepare|gateway-prepare)
     tag=${2:-}
     [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo "Expected a Git commit SHA" >&2; exit 2; }
     ;;

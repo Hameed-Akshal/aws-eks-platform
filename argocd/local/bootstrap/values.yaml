@@ -2,3 +2,4 @@ repoURL: https://github.com/Hameed-Akshal/aws-eks-platform.git
 revision: ""
 rolloutsEnabled: false
 greenImageTag: ""
+gatewayEnabled: false

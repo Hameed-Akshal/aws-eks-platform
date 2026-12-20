@@ -48,3 +48,9 @@ Delete the disposable cluster with `bash labs/gitops/lab.sh down` when finished.
 
 Use the separate [Argo Rollouts lab](../rollouts/README.md) to promote and
 abort a green canary while preserving the single generated Application.
+
+## Gateway API exercise
+
+Run `bash labs/gitops/lab.sh up --gateway` to verify all three color paths
+through one HTTPRoute and one Application on a separate Kind cluster.
+See the [Gateway API runbook](../gateway/README.md) for inspection and cleanup.

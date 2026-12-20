@@ -5,7 +5,7 @@ Single source of truth for repository implementation, runtime validation, blocke
 ## Implementation without AWS
 
 Follow the [ten-step implementation order](ROADMAP.md#implementation-order-without-an-aws-account),
-starting with the [Kind lab](labs/kind/README.md). Its smoke test verifies all three color paths. Step 2 uses the [local GitOps lab](labs/gitops/README.md) to verify the same paths through one Argo CD Application. Step 3 uses the [Rollouts lab](labs/rollouts/README.md) and its [Spec Kit acceptance criteria](specs/003-argo-rollouts/spec.md) to verify promotion and abort. Use the local acceptance checks to record progress.
+starting with the [Kind lab](labs/kind/README.md). Its smoke test verifies all three color paths. Step 2 uses the [local GitOps lab](labs/gitops/README.md) to verify the same paths through one Argo CD Application. Step 3 uses the [Rollouts lab](labs/rollouts/README.md) and its [Spec Kit acceptance criteria](specs/003-argo-rollouts/spec.md) to verify promotion and abort. Step 4 uses the [Gateway API lab](labs/gateway/README.md) to verify routing through one HTTP listener. Use the local acceptance checks to record progress.
 
 ## Active and blocked
 

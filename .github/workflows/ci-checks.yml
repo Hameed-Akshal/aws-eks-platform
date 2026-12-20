@@ -10,6 +10,7 @@ on:
       - 'labs/kind/**'
       - 'labs/gitops/**'
       - 'labs/rollouts/**'
+      - 'labs/gateway/**'
       - 'argocd/local/**'
       - 'apps/**/Dockerfile'
       - 'labs/chaos/**'
@@ -159,6 +160,24 @@ jobs:
           export PATH="$RUNNER_TEMP/kind-bin:$PATH"
           trap 'bash labs/gitops/lab.sh down --rollouts' EXIT
           bash labs/gitops/lab.sh up --rollouts
+
+  gateway-smoke:
+    name: Local Gateway API smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify all three colors through one Gateway
+        env:
+          GITOPS_REPO_URL: ${{ github.event.pull_request.head.repo.clone_url || format('{0}/{1}.git', github.server_url, github.repository) }}
+        run: |
+          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          trap 'bash labs/gitops/lab.sh down --gateway' EXIT
+          bash labs/gitops/lab.sh up --gateway
 
   k6-baseline:
     name: k6 color baseline (loopback only)
