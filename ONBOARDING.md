@@ -29,6 +29,8 @@ labels, replica count mode and duration in the preview. Follow the
 [Chaos Mesh lab](terraform/modules/18-chaos-mesh/README.md) for offline tests
 and the separate live procedure. No AWS account is needed for this step.
 
+Review the [local security runbook](labs/security/README.md) for manifest and Kind CIS checks without AWS.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |

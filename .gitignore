@@ -48,3 +48,5 @@ terraform.rc
 # Local k6 lab runs
 /labs/k6/__pycache__/
 /labs/k6/results/
+
+/labs/security/results/

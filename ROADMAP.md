@@ -13,7 +13,7 @@ the relevant checks have run on EKS.
 | 2 | [Argo CD ApplicationSets and App of Apps](labs/gitops/README.md) | Verify the parent syncs one generated app containing all three colors on Kind. |
 | 3 | [Argo Rollouts and Spec Kit pilot](labs/rollouts/README.md) | Promote a green canary, abort a separate candidate and verify the stable Service on Kind. |
 | 4 | [Gateway API and HTTPRoute](labs/gateway/README.md) | Verify all three paths through one Kind gateway and check that unmatched requests return HTTP 404. |
-| 5 | Kubescape and kube-bench | Scan manifests with Kubescape and record the kube-bench checks applicable to Kind. |
+| 5 | [Kubescape and kube-bench](labs/security/README.md) | Review CI findings from four Helm renders and the generic CIS benchmark on a disposable Kind node. |
 | 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
 | 7 | OpenTelemetry instrumentation | Emit application traces and metrics and verify receipt by a local collector. |
 | 8 | Blackbox Exporter and Sloth | Probe the local app, generate SLO rules and validate error-budget behavior. |
