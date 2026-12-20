@@ -13,6 +13,13 @@ making changes. Read this first, then dip into the others as needed.
 
 ---
 
+## Choose your starting point
+
+- **Without an AWS account**, run the [local checks](docs/aws-prerequisites.md#work-without-aws)
+  and explore the sample data. Stop before the live provisioning exercise.
+- **With an authorized AWS account**, verify the [deployment prerequisites](docs/aws-prerequisites.md)
+  before running a plan or merging an infrastructure change.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |
@@ -201,7 +208,7 @@ Details: [CONTRIBUTING §6](CONTRIBUTING.md).
 
 ## 9. Hello-world: your first PR (worked example)
 
-A tiny, safe, **dev-only** change so you can watch the whole machine run.
+This **dev-only** exercise requires an authorized AWS account for the plan, merge and live verification steps.
 
 **1) Branch and make a one-line change**
 ```bash
@@ -216,23 +223,21 @@ git push -u origin chore/bump-dev-nodes
 # open the PR in GitHub
 ```
 
-**3) What you'll see on the PR (automatically)**
-- `terragrunt-plan` comments something like:
-  ```
-  # module.node_group ... aws_eks_node_group.general will be updated in-place
-  ~ scaling_config { max_size = 5 -> 6 }
-  Plan: 0 to add, 1 to change, 0 to destroy.
-  ```
-- `ci-checks` shows green (fmt/lint/validate).
+**3) Check the PR**
 
-**4) Review → merge**
-A teammate approves; you click **Merge**.
+Review the credential-free CI results. AWS-backed plans are a separate
+step. Follow the [AWS checklist](docs/aws-prerequisites.md) before proceeding.
+
+**4) Review and merge**
+
+Review the dev plan and obtain approval before merging. Increasing the
+node limit can increase costs if the cluster scales up.
 
 **5) What happens after merge**
-- `terragrunt-apply` starts. The **Apply dev** job runs and applies the change
-  automatically. **Apply stage** and **Apply prod** jobs appear but sit in
-  **"Waiting"** until a reviewer approves them (and this change is dev-only, so you'd just
-  leave them, or they no-op).
+
+A Terraform change on main triggers **Apply dev**. Confirm that it succeeds
+before testing the cluster. Stage and production require separate promotion
+PRs and manual dispatch.
 
 **6) Confirm**
 ```bash

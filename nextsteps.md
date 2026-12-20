@@ -57,10 +57,10 @@ requires an isolated target and a named operator before live execution.
 | Selected module validation | Passed after provider initialization for VPC, EKS, MSK, and security-services modules. |
 | Checkov | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859213/job/155919943450) passed with zero findings and zero parsing errors. This measures source definitions only. |
 | Gitleaks | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859261) passed the history scan. |
-| Terragrunt plan/apply | Blocked: Terragrunt, private runner, and AWS credentials unavailable locally. |
+| Terragrunt plan/apply | Pending an authorized AWS account, OIDC role and approved dev runner CIDRs. See [deployment prerequisites](docs/aws-prerequisites.md). |
 | tfsec | [PR #6 at 88b7375](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50596207100/job/156120708907) recorded 36 passing checks and 7 ignored evaluations under the [Flow Logs exception](.tfsec-exclusions.md). |
 | Helm runtime validation | Blocked: Helm/private runner/cluster access unavailable locally. |
-| AWS account verification | Blocked: AWS credentials unavailable locally. |
+| AWS account verification | Pending AWS account access. Verify the account and role before initializing live state. |
 
 ## Exception Register
 

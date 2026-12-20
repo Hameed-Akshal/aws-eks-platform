@@ -9,6 +9,12 @@ and demonstrated by a small three-color application in Amazon ECR.
 [Architecture](ARCHITECTURE.md) · [Onboarding](ONBOARDING.md) · [Contributing](CONTRIBUTING.md) ·
 [Tools](tools.md) · [Work tickets](nextsteps.md) · [Roadmap](ROADMAP.md)
 
+## No AWS account yet?
+
+Start with [local checks that run without AWS](docs/aws-prerequisites.md#work-without-aws).
+Live Terragrunt plans, deployments and EKS tests require an authorized account.
+Complete the [AWS setup checklist](docs/aws-prerequisites.md) before provisioning.
+
 ## New to the logging stack?
 
 Start with [one example error](docs/logging-backends.md) and the
@@ -68,6 +74,9 @@ cp .env.example .env
 ```
 
 ### Plan dev
+
+Complete the [AWS prerequisites](docs/aws-prerequisites.md) first.
+Verify the active account and export the approved dev runner CIDRs before initialization.
 
 ```bash
 cd terraform/live/dev
