@@ -30,7 +30,7 @@ env:
 jobs:
   destroy:
     name: Destroy ${{ inputs.environment }}
-    if: github.ref == 'refs/heads/main' && inputs.environment == 'dev' && inputs.confirm == 'destroy'
+    if: vars.AWS_DEPLOYMENT_ENABLED == 'true' && github.ref == 'refs/heads/main' && inputs.environment == 'dev' && inputs.confirm == 'destroy'
     # Private EKS endpoints require VPC-connected runners.
     runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     # Reuse the same approval gate as applies for that environment.
