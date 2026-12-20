@@ -6,6 +6,8 @@ locals {
   # ---- Core / naming ----
   environment        = "dev"
   region             = "us-east-2"
+  # Dev S3 review pilot only; no live Terragrunt unit consumes this setting.
+  s3_replication_region = "us-west-2"
   availability_zones = ["us-east-2a", "us-east-2b"]
   eks_name           = "demo"
   eks_version        = "1.35"

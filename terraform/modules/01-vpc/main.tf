@@ -9,6 +9,8 @@ locals {
 
 data "aws_caller_identity" "current" {}
 
+data "aws_partition" "current" {}
+
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
@@ -84,10 +86,20 @@ resource "aws_iam_role" "flow_logs" {
       Effect    = "Allow"
       Principal = { Service = "vpc-flow-logs.amazonaws.com" }
       Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = {
+          "aws:SourceAccount" = data.aws_caller_identity.current.account_id
+        }
+        ArnLike = {
+          "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:vpc-flow-log/*"
+        }
+      }
     }]
   })
 }
 
+# PR #6: dynamic ENI streams and log-group discovery. See .tfsec-exclusions.md.
+#tfsec:ignore:aws-iam-no-policy-wildcards:exp:2027-02-01
 resource "aws_iam_role_policy" "flow_logs" {
   count = var.enable_vpc_flow_logs ? 1 : 0
   name  = "cloudwatch-write"
@@ -95,11 +107,32 @@ resource "aws_iam_role_policy" "flow_logs" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["logs:CreateLogStream", "logs:DescribeLogGroups", "logs:DescribeLogStreams", "logs:PutLogEvents"]
-      Resource = "${aws_cloudwatch_log_group.flow_logs[0].arn}:*"
-    }]
+    Statement = [
+      {
+        Sid    = "WriteFlowLogStreams"
+        Effect = "Allow"
+        Action = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        # The service creates new streams as network interfaces appear.
+        Resource = "${trimsuffix(aws_cloudwatch_log_group.flow_logs[0].arn, ":*")}:log-stream:*"
+      },
+      {
+        Sid      = "DescribeFlowLogStreams"
+        Effect   = "Allow"
+        Action   = "logs:DescribeLogStreams"
+        Resource = "${trimsuffix(aws_cloudwatch_log_group.flow_logs[0].arn, ":*")}:*"
+      },
+      {
+        Sid      = "ListLogGroups"
+        Effect   = "Allow"
+        Action   = "logs:DescribeLogGroups"
+        Resource = "*" # This read-only API does not support resource-level permissions.
+        Condition = {
+          StringEquals = {
+            "aws:RequestedRegion" = var.region
+          }
+        }
+      },
+    ]
   })
 }
 
@@ -153,7 +186,7 @@ resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.public_subnet_cidrs[0]
   availability_zone       = local.zone1
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = merge(var.tags, {
     "Name"                                      = "${var.cluster_name}-public-${local.zone1}"
@@ -166,7 +199,7 @@ resource "aws_subnet" "public_b" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.public_subnet_cidrs[1]
   availability_zone       = local.zone2
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = merge(var.tags, {
     "Name"                                      = "${var.cluster_name}-public-${local.zone2}"

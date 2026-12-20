@@ -23,8 +23,8 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | OPS-002 | `[BLOCKED]` | High | Runtime workflows | Verify EKS, Helm, Kyverno, MSK, Velero, and security services without applying infrastructure. | Private runner, AWS roles, environments, enabled services. | `runtime-verify.yml`, `backup-restore-verify.yml`, `msk-verify.yml`, `security-services-verify.yml`. |
 | OPS-003 | `[BLOCKED]` | High | `12-security-services` | Roll out Config, conformance pack, GuardDuty, and Security Hub stage-first. | Account ownership confirmed; Config bucket/role available. | `security-services-verify.yml`. |
 | DATA-001 | `[BLOCKED]` | High | `11-msk` | Enable and test private MSK TLS/SCRAM connectivity. | `enable_msk`, credentials, sizing, topic/group requirements, private runner. | `msk-verify.yml`. |
-| DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Add tested MSK-compatible credential rotation. | Approved rotation Lambda/service. Review `2027-01-31`; exception `CKV2_AWS_57`. | Rotation and client reconnect test. |
-| DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Add cross-region replication and event notifications. | Approved DR region, replication IAM, and event consumer. Review `2027-01-31`; exceptions `CKV_AWS_144`, `CKV2_AWS_62`. | Replication and notification tests. |
+| DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Activate and test MSK-compatible credential rotation. | Approved rotation Lambda and client refresh plan. | Rotation and client reconnect test. |
+| DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Activate and verify replication and event notifications. | Approved DR region, replication IAM, and event consumer. | Replication and notification tests. |
 
 ## Planned experiments
 
@@ -59,14 +59,15 @@ requires an isolated target and a named operator before live execution.
 | Checkov | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859213/job/155919943450) passed with zero findings and zero parsing errors. This measures source definitions only. |
 | Gitleaks | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859261) passed the history scan. |
 | Terragrunt plan/apply | Blocked: Terragrunt, private runner, and AWS credentials unavailable locally. |
-| tfsec | [PR #6 at ce37295](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50531859213/job/155919943450) recorded 40 passes and three wildcard findings on the VPC Flow Logs policy. See [review notes](.tfsec-exclusions.md). |
+| tfsec | [PR #6 at 88b7375](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50596207100/job/156120708907) recorded 36 passing checks and 7 ignored evaluations under the [Flow Logs exception](.tfsec-exclusions.md). |
 | Helm runtime validation | Blocked: Helm/private runner/cluster access unavailable locally. |
 | AWS account verification | Blocked: AWS credentials unavailable locally. |
 
 ## Exception Register
 
-See `.checkov-exceptions.md` for owner, ticket, rationale, compensating controls, and review dates.
-Ticket values remain `TBD` until an external tracking ID is provided; no Jira tickets are created by this repository workflow.
+[Checkov](.checkov-exceptions.md) has no active exceptions. The
+[tfsec register](.tfsec-exclusions.md) records the Flow Logs exception,
+owner, expiry and review steps.
 
 ## New Ticket Template
 
