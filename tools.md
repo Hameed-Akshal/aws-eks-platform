@@ -275,3 +275,10 @@ in `.tfsec-exclusions.md` and `.checkov-exceptions.md`.
 ### S3 lifecycle
 Loki/Tempo/Velero buckets get lifecycle rules (abort stale multipart uploads, expire
 non-current versions); ECR repos prune old/untagged images.
+
+### Kustomize
+
+The [offline color-app lab](labs/color-app/README.md) uses kubectl to render
+preview and resilient overlays from the raw Kubernetes manifests. Practice
+patching replicas, checking Service selectors, spreading pods across hosts
+and limiting voluntary disruptions without provisioning AWS resources.

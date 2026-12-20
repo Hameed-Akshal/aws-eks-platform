@@ -99,9 +99,15 @@ variable "storage_force_destroy" {
 }
 
 variable "storage_kms_key_arn" {
-  description = "Optional KMS key ARN for Velero bucket encryption."
+  description = "Existing same-region KMS key ARN for Velero. If empty and Velero is enabled, this module creates a protected, rotating key. External key policies must allow the Velero IAM role."
   type        = string
   default     = ""
+  nullable    = false
+
+  validation {
+    condition     = var.storage_kms_key_arn == "" || can(regex("^arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[A-Za-z0-9-]+$", var.storage_kms_key_arn))
+    error_message = "storage_kms_key_arn must be a KMS key ARN (not an alias) or empty."
+  }
 }
 
 variable "enable_grafana_observability_datasources" {

@@ -12,6 +12,13 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True).strip()
 
 
+def terraform_tree(ref):
+    try:
+        return git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}:terraform")
+    except subprocess.CalledProcessError:
+        return None
+
+
 def scan(directory, checkov):
     process = subprocess.run(
         [checkov, "-d", str(directory), "--quiet", "--compact", "--output", "json"],
@@ -56,18 +63,23 @@ def main():
     workspace = Path.cwd()
     checkov = os.environ["CHECKOV"]
     base = os.environ.get("BASE_SHA", "")
-    unchanged = bool(
-        os.environ.get("GITHUB_EVENT_NAME") == "pull_request"
-        and os.environ.get("GITHUB_BASE_REF") == "main"
-        and base
-        and git("rev-parse", f"{base}:terraform") == git("rev-parse", "HEAD:terraform")
-    )
     head_findings, head_parse = scan(workspace / "terraform", checkov)
     report(head_findings, head_parse)
     if not head_findings and not any(head_parse.values()):
         return 0
-    if not unchanged:
-        print("Strict scan: Terraform changed, or this is not a PR into main.")
+    if (
+        os.environ.get("GITHUB_EVENT_NAME") != "pull_request"
+        or os.environ.get("GITHUB_BASE_REF") != "main"
+    ):
+        print("Strict scan: this is not a PR into main.")
+        return 1
+    base_tree = terraform_tree(base) if base else None
+    head_tree = terraform_tree("HEAD")
+    if not base_tree or not head_tree:
+        print("::warning::Strict Checkov scan: Terraform baseline could not be verified.")
+        return 1
+    if base_tree != head_tree:
+        print("Strict scan: Terraform changed.")
         return 1
     with tempfile.TemporaryDirectory(prefix="checkov-base-") as temp:
         checkout = Path(temp) / "base"

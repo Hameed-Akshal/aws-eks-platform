@@ -26,7 +26,17 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "config" {
   count  = length(aws_s3_bucket.config) > 0 ? 1 : 0
   bucket = aws_s3_bucket.config[0].id
   rule {
-    apply_server_side_encryption_by_default { sse_algorithm = "AES256" }
+    apply_server_side_encryption_by_default {
+      sse_algorithm     = "aws:kms"
+      kms_master_key_id = var.config_kms_key_arn
+    }
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.config_kms_key_arn != ""
+      error_message = "An existing customer-managed KMS key ARN is required for a module-managed AWS Config bucket."
+    }
   }
 }
 
@@ -103,8 +113,16 @@ resource "aws_config_delivery_channel" "this" {
 
   name           = aws_config_configuration_recorder.this[0].name
   s3_bucket_name = var.config_bucket_name != "" ? var.config_bucket_name : aws_s3_bucket.config[0].bucket
+  s3_kms_key_arn = var.config_kms_key_arn == "" ? null : var.config_kms_key_arn
 
-  depends_on = [aws_config_configuration_recorder.this]
+  lifecycle {
+    precondition {
+      condition     = var.config_kms_key_arn == "" ? true : split(":", var.config_kms_key_arn)[3] == var.region
+      error_message = "The AWS Config KMS key must be in the same region as the delivery channel."
+    }
+  }
+
+  depends_on = [aws_config_configuration_recorder.this, aws_s3_bucket_server_side_encryption_configuration.config]
 }
 
 resource "aws_config_configuration_recorder_status" "this" {
