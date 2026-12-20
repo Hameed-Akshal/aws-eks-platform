@@ -29,10 +29,31 @@ spec:
             - name: imageTag
               value: {{ $revision | quote }}
               forceString: true
+            {{- if .Values.rolloutsEnabled }}
+            - name: rollouts.enabled
+              value: "true"
+            - name: green.image.tag
+              value: {{ default $revision .Values.greenImageTag | quote }}
+              forceString: true
+            {{- end }}
+      {{- if .Values.rolloutsEnabled }}
+      ignoreDifferences:
+        - group: ""
+          kind: Service
+          name: green-service
+          jsonPointers: ["/spec/selector/rollouts-pod-template-hash"]
+        - group: ""
+          kind: Service
+          name: green-canary
+          jsonPointers: ["/spec/selector/rollouts-pod-template-hash"]
+      {{- end }}
       destination:
         server: https://kubernetes.default.svc
         namespace: '{{ "{{ .namespace }}" }}'
       syncPolicy:
+        {{- if .Values.rolloutsEnabled }}
+        syncOptions: [RespectIgnoreDifferences=true]
+        {{- end }}
         automated:
           prune: true
           selfHeal: true

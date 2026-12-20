@@ -28,6 +28,8 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
 
 ### Local checks before opening a PR
 
+The [Argo Rollouts Spec Kit pilot](specs/003-argo-rollouts/spec.md) records feature acceptance criteria alongside its implementation plan and tasks.
+
 Run the [Kind smoke test](labs/kind/README.md) when changing the application chart or images. For changes to the local Argo CD configuration, use the [GitOps smoke test](labs/gitops/README.md) with a published commit.
 
 Start at the repository root. [Local checks without AWS](docs/aws-prerequisites.md#work-without-aws)

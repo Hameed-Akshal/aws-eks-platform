@@ -43,3 +43,8 @@ kubectl --kubeconfig /tmp/color-app-gitops.kubeconfig -n argocd get applications
 To test an update, publish a new commit, check it out, then rerun the lab.
 Each invocation uses the checked-out SHA for source and image versions.
 Delete the disposable cluster with `bash labs/gitops/lab.sh down` when finished.
+
+## Canary exercise
+
+Use the separate [Argo Rollouts lab](../rollouts/README.md) to promote and
+abort a green canary while preserving the single generated Application.

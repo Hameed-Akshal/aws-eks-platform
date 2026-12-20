@@ -3,10 +3,20 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 cluster=color-app-gitops
+lab_mode=gitops
+rollouts=false
+if [[ "${2:-}" == --rollouts ]]; then
+  cluster=color-app-rollouts
+  lab_mode=rollouts
+  rollouts=true
+elif [[ $# -gt 1 ]]; then
+  echo "Only --rollouts is supported as a second argument" >&2
+  exit 2
+fi
 case "${1:-}" in
-  down) exec bash labs/kind/lab.sh gitops-down ;;
+  down) exec bash labs/kind/lab.sh "$lab_mode-down" ;;
   up) ;;
-  *) echo "Usage: bash labs/gitops/lab.sh {up|down}" >&2; exit 2 ;;
+  *) echo "Usage: bash labs/gitops/lab.sh {up|down} [--rollouts]" >&2; exit 2 ;;
 esac
 
 revision=$(git rev-parse HEAD)
@@ -22,9 +32,12 @@ fi
 
 scratch=$(mktemp -d)
 trap 'rm -r "$scratch"' EXIT
-bash labs/kind/lab.sh gitops-prepare "$revision"
+bash labs/kind/lab.sh "$lab_mode-prepare" "$revision"
 export KUBECONFIG="$scratch/kubeconfig"
 kind get kubeconfig --name "$cluster" > "$KUBECONFIG"
+if "$rollouts"; then
+  bash labs/rollouts/drill.sh install "$scratch" "$revision"
+fi
 
 curl --fail --silent --show-error --location --max-time 60 \
   https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml \
@@ -57,6 +70,11 @@ spec:
         - name: revision
           value: "$revision"
           forceString: true
+        - name: rolloutsEnabled
+          value: "$rollouts"
+        - name: greenImageTag
+          value: "$revision"
+          forceString: true
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
@@ -78,7 +96,10 @@ for ((attempt=0; attempt<90; attempt++)); do
   if "$ready"; then
     apps=$(kubectl -n argocd get applications -o name | sort)
     [[ "$apps" == "$(printf '%s\n' application.argoproj.io/local-color-app application.argoproj.io/local-platform)" ]]
-    bash labs/kind/lab.sh gitops-smoke
+    bash labs/kind/lab.sh "$lab_mode-smoke"
+    if "$rollouts"; then
+      bash labs/rollouts/drill.sh exercise "$scratch" "$revision"
+    fi
     exit 0
   fi
   sleep 4
