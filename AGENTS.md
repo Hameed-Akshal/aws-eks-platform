@@ -253,7 +253,9 @@ overlap: both manage the `color-app` namespace and color deployments.
   troubleshooting, and review checklist.
 - `tools.md`: descriptions and enablement flags for AWS, Kubernetes, observability, policy, and
   delivery tools.
-- `ROADMAP.md`: explicitly unimplemented initiatives and shipped baselines.
+- `ROADMAP.md`: proposed experiments and shipped baselines. Track the Loki/Elastic trial under LOG-001 and k6, Istio/Kiali,
+  Cilium/Hubble and Chaos Mesh under LAB-001 through LAB-004 in `nextsteps.md`.
+  Keep design, implementation and live validation status separate.
 - `terraform/live/terragrunt.hcl`: remote state and generated AWS provider behavior.
 - `terraform/live/_envcommon/`: component sources, dependencies, provider wiring, and input maps.
 - `terraform/live/{dev,stage,prod}/env.hcl`: environment-specific values and feature toggles.

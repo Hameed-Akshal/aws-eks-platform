@@ -24,3 +24,10 @@ review of nodes, add-ons, workloads and rollback steps.
 Run fixture tests with `python3 -m unittest discover -s tools/eks-readiness`.
 
 Source: [Amazon EKS cluster insights](https://docs.aws.amazon.com/eks/latest/userguide/cluster-insights.html).
+
+## Future networking checks
+
+Before [LAB-002 or LAB-003](../ROADMAP.md#cloud-native-learning-path), record Kubernetes, node kernel, VPC CNI,
+mesh and network agent versions for the candidate upgrade. Verify the
+combination in a disposable cluster with DNS, mTLS and policy tests. The
+current sample report does not perform these checks.

@@ -1,8 +1,39 @@
 # Roadmap
 
-Larger initiatives that are **not yet implemented** (they're multi-week projects that need
-design decisions, external dependencies, or org buy-in). The bounded security/resilience/cost
-baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl` toggles.
+## Cloud-native learning path
+
+These five experiments are planned. No installation, Terraform toggle or live
+test is enabled by this roadmap. Start with an isolated dev workload. Keep each
+experiment independently optional and disabled by default. Record results in
+the [work tickets](nextsteps.md) before moving to the next phase.
+
+| Order | Experiment | Evidence to collect | Stop and restore |
+|---|---|---|---|
+| LAB-001 | Grafana k6 | For each color path, check the body and status, then record throughput, p95 latency and failure rate under a fixed request rate. | Stop the generator at the agreed time or error limit. Verify traffic returns to baseline. |
+| LOG-001 | [Loki and Elastic comparison](docs/logging-backends.md) | Replay the k6 baseline in stage. Compare delivery, query latency, recovery and cost at equal retention. | Stop the second output, drain its queue and verify a new event on the original route. |
+| LAB-002 | Istio + Kiali | Compare the same k6 run before and after mesh enrollment. Confirm mTLS and compare observed request counts with a proposed 70/20/10 split. | Restore the original route, remove lab enrollment and verify all three paths. |
+| LAB-003 | Cilium + Hubble | On a disposable cluster, test an allowed HTTP request and a denied connection. Match each verdict to its source and destination. | Stop if DNS, pod IP allocation or service routing regresses. Recreate the test cluster from the known-good configuration. |
+| LAB-004 | Chaos Mesh | With a capped k6 run, interrupt one disposable replica and record errors, alert timing and time to recovery. | Abort on unexpected impact, remove the experiment and verify replica health and traffic recovery. |
+
+### Design decisions before deployment
+
+- **Load** — agree on a dev endpoint, maximum rate, duration and abort threshold.
+  Keep synthetic measurements separate from the [availability SLO](monitoring/slo/README.md).
+- **Logging** — plan one environment selector for `none`, `loki`, `elastic` or
+  `both`. Keep dev lightweight, use stage for a time-limited dual run and
+  preserve production Loki until the comparison and restore test pass.
+- **Routing** — the current paths select different applications. Use a dedicated
+  lab route with a common response contract or explicit path rewrites before
+  weighting green, red and yellow. Give one controller ownership of its weights.
+- **Networking** — document the AWS VPC CNI mode, IP allocation, existing network
+  policy enforcement and Istio compatibility. Review the migration and rollback
+  plan before changing any shared node networking.
+- **Fault injection** — restrict permissions and selectors to the lab namespace,
+  assign a stop operator and set a hard deadline. Exclude platform services,
+  runners and production. Require a successful recovery drill before expanding scope.
+
+See the [tool catalog](tools.md#planned-cloud-native-tools) for what each tool
+contributes and the [review checklist](CONTRIBUTING.md#experiment-review) for PR evidence.
 
 ## Resilience / DR
 
@@ -13,8 +44,7 @@ baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl`
 - PDBs + `topologySpread` for critical add-ons (app-level already done).
 
 ## Security
-- **NetworkPolicies everywhere** (default-deny per namespace) or **Cilium + Hubble** for eBPF
-  policy + flow visibility (app namespace already has policies).
+- Extend namespace network policies after validating enforcement and flow visibility in LAB-003.
 - **GuardDuty EKS protection**, Security Hub, AWS Config conformance packs.
 - **AWS WAF** on the public load balancer.
 - Enforce **Cosign verify** (flip the Kyverno policy from Audit to Enforce) + SLSA provenance.
@@ -22,7 +52,7 @@ baselines are already in the codebase — see [tools.md](tools.md) and `env.hcl`
 - Secret rotation, SOPS for any at-rest secrets, per-workflow **least-privilege CI roles**.
 
 ## Networking / mesh
-- **Service mesh** (Istio / Linkerd / Cilium) for mTLS, traffic shifting, mesh telemetry.
+- Evaluate the LAB-002 results before adopting Istio beyond the lab namespace.
 - **Gateway API** migration from Ingress.
 - Private hosted zones / split-horizon DNS; private-only API endpoint + bastion/VPN.
 

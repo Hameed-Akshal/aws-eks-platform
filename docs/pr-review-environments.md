@@ -27,3 +27,9 @@ or Kubernetes context and is suitable for pull requests from forks.
    fallback before enabling automatic previews.
 4. Demonstrate isolation and cleanup with two simultaneous PRs before rollout.
    No stage or production access.
+
+## Future load testing
+
+The [k6 baseline](../ROADMAP.md#cloud-native-learning-path) needs a reachable, approved dev target. An offline
+render produces no test URL. If previews become live, bind tests to the
+specific preview, stop traffic before cleanup and reject arbitrary PR URLs.

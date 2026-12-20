@@ -64,3 +64,9 @@ kubectl version --client
 
 Run workflows in order: `terragrunt-plan.yml`, `terraform-policy.yml`, `runtime-verify.yml`,
 `security-services-verify.yml`, `backup-restore-verify.yml`, and `msk-verify.yml` when MSK is enabled.
+
+## Network experiment isolation
+
+Keep the EC2 runner outside the [Cilium evaluation cluster](../../ROADMAP.md#cloud-native-learning-path). Preserve
+an independent management path during rollback. No additional inbound
+ports, instance permissions or fault injection agents are needed for this roadmap.

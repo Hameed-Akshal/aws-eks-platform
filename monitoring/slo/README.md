@@ -28,3 +28,19 @@ From this directory:
 promtool check rules color-app.rules.yml
 promtool test rules color-app.test.yml
 ```
+
+## Synthetic traffic and recovery drills
+
+For [LAB-001 and LAB-004](../../ROADMAP.md#cloud-native-learning-path), use a dedicated lab host or namespace that
+can be distinguished in the actual ingress metrics. Verify the SLO query
+excludes it before generating traffic. A client tag alone cannot filter the
+ingress counter. Report k6 transport errors, content mismatches and p95
+latency separately from the 30-day non-5xx objective.
+
+## Comparing log destinations
+
+During the [stage logging trial](../../docs/logging-backends.md#how-to-compare-in-stage),
+a single request can generate several log lines and each line can be copied
+to two stores. Keep the ingress request counter as the SLO denominator.
+Compare delivery by unique event ID within each backend. Never add the two
+log counts together to estimate traffic.

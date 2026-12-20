@@ -87,3 +87,9 @@ Run these after the runner is online:
 6. `msk-verify.yml` only where MSK is enabled
 
 Do not enable production apply/deploy until plan and runtime verification succeed in dev/stage.
+
+## Future lab diagnostics
+
+For [private lab endpoints](../../ROADMAP.md#cloud-native-learning-path), record DNS resolution, TLS trust and
+reachability separately from application latency. A saturated runner can
+distort k6 results. Use a separate, resource-limited load generator.

@@ -5,7 +5,20 @@ environment promotion.** Managed with **OpenTofu + Terragrunt**, delivered with 
 and demonstrated by a small three-color application in Amazon ECR.
 
 [Architecture](ARCHITECTURE.md) · [Onboarding](ONBOARDING.md) · [Contributing](CONTRIBUTING.md) ·
-[Tools](tools.md) · [Work tickets](nextsteps.md)
+[Tools](tools.md) · [Work tickets](nextsteps.md) · [Roadmap](ROADMAP.md)
+
+## New to the logging stack?
+
+Start with [one example error](docs/logging-backends.md) and the
+[architecture diagrams](ARCHITECTURE.md#application-logging). Loki helps
+you look up logs by app and time in Grafana. Elastic adds indexed field
+search through Kibana. The proposed stage trial compares both using the
+same events. Production keeps its current Loki configuration pending review.
+
+**Planned learning path** — Grafana k6, the Loki and Elastic comparison,
+Istio and Kiali, Cilium and Hubble, then Chaos Mesh. See the
+[roadmap](ROADMAP.md#cloud-native-learning-path) for rollout criteria.
+The new logging selector and Elastic stack are documentation proposals.
 
 ```text
 Pull request -> plan / security checks -> review -> merge
@@ -167,6 +180,7 @@ All workflow actions are pinned to commit SHAs. The inventory is maintained in
 | [runner/linux/ec2-setup.md](runner/linux/ec2-setup.md) | EC2 private runner setup |
 | [runner/linux/README.md](runner/linux/README.md) | Linux/WarpBuild runner requirements |
 | [nextsteps.md](nextsteps.md) | Ticket-style work board and blockers |
+| [Logging guide](docs/logging-backends.md) | Compare Loki and Elastic, see the environment plan and try example queries |
 | [ROADMAP.md](ROADMAP.md) | Future initiatives |
 | [.checkov-exceptions.md](.checkov-exceptions.md) | Approved security design deferrals |
 
