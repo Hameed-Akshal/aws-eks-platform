@@ -30,3 +30,7 @@ Adding a Service or an Ingress alone does not ship container logs.
 ## Network policy exercise
 
 The [flow lab](../terraform/modules/17-cilium-hubble/README.md) has its own server and two clients on disposable EKS. Leave the color-app policies unchanged. Compare the two clients’ DNS answers, HTTP outcomes and flow verdicts.
+
+## Recovery drill
+
+The [Chaos Mesh lab](../terraform/modules/18-chaos-mesh/README.md) serves copies of the color pages on two disposable replicas. The normal color-app namespace and ingress are outside the fault selector.

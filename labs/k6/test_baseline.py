@@ -13,7 +13,7 @@ import run
 class Limits(unittest.TestCase):
     def test_mesh_restrictions(self):
         with patch.dict(os.environ, {"CI": "true"}), contextlib.redirect_stderr(io.StringIO()):
-            for flags in (["--mesh-lab"], ["--split"]):
+            for flags in (["--mesh-lab"], ["--split"], ["--chaos-lab"], ["--chaos-lab", "--split"]):
                 with self.assertRaises(SystemExit):
                     run.parse(flags)
 

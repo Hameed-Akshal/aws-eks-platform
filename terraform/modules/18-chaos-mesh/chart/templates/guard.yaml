@@ -1,0 +1,6 @@
+{{- if .Values.ready }}
+{{ range $file, $_ := .Files.Glob "guards/*.yaml" }}
+---
+{{ $.Files.Get $file }}
+{{ end }}
+{{- end }}

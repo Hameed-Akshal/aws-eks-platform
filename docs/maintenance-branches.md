@@ -49,6 +49,7 @@ even when they touch the same env.hcl.
 | `updates/terraform/15-log-forwarding` | Fluent Bit |
 | `updates/terraform/16-istio-kiali` | Istio and Kiali |
 | `updates/terraform/17-cilium-hubble` | Cilium and Hubble on disposable EKS |
+| `updates/terraform/18-chaos-mesh` | Chaos Mesh and the disposable recovery drill |
 
 There is no tracked module 09. The module 17 branch starts at the
 `feat/cilium-hubble` implementation. Merge that feature first and verify

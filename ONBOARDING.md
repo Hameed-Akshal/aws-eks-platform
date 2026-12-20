@@ -20,6 +20,13 @@ making changes. Read this first, then dip into the others as needed.
 - **With an authorized AWS account**, verify the [deployment prerequisites](docs/aws-prerequisites.md)
   before running a plan or merging an infrastructure change.
 
+## Preview a recovery drill
+
+Run `python3 -B labs/chaos/drill.py` locally. Find the namespace, two
+labels, replica count mode and duration in the preview. Follow the
+[Chaos Mesh lab](terraform/modules/18-chaos-mesh/README.md) for offline tests
+and the separate live procedure. No AWS account is needed for this step.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |

@@ -85,13 +85,15 @@ def parse(argv=None):
     parser.add_argument("--p95-ms", type=int, default=500)
     parser.add_argument("--error-percent", type=int, default=5)
     parser.add_argument("--report", type=Path, help="save the per-color JSON report here")
-    parser.add_argument("--mesh-lab", action="store_true", help="use the mesh-client port-forward on 127.0.0.1:18080")
+    tunnel = parser.add_mutually_exclusive_group()
+    tunnel.add_argument("--chaos-lab", action="store_true", help="LAB-004 proxy on 127.0.0.1:18081")
+    tunnel.add_argument("--mesh-lab", action="store_true", help="use the mesh-client port-forward on 127.0.0.1:18080")
     parser.add_argument("--split", action="store_true", help="measure the dedicated LAB-002 route")
     args = parser.parse_args(argv)
     if args.split and not args.mesh_lab:
         parser.error("--split requires --mesh-lab")
-    if args.mesh_lab and (args.environment != "local" or os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")):
-        parser.error("mesh port-forward requires local mode outside CI")
+    if (args.mesh_lab or args.chaos_lab) and (args.environment != "local" or os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS")):
+        parser.error("lab port-forward requires local mode outside CI")
     for key, minimum, maximum in (("rate", 1, 30), ("seconds", 3, 120),
                                   ("p95_ms", 1, 3000), ("error_percent", 1, 10)):
         if not minimum <= getattr(args, key) <= maximum:
@@ -123,7 +125,8 @@ def report(args, code, data):
               and all(row["requests"] > 0 for row in rows.values()))
     hits = {c: metrics.get(f"{c}_hits", {}).get("values", {}).get("count", 0)
             for c in COLORS} if args.split else {}
-    return dict(environment="mesh-lab" if args.mesh_lab else args.environment, observed=hits, requests=total, target_rps=args.rate, duration_seconds=args.seconds,
+    target_name = "chaos-lab" if args.chaos_lab else "mesh-lab" if args.mesh_lab else args.environment
+    return dict(environment=target_name, observed=hits, requests=total, target_rps=args.rate, duration_seconds=args.seconds,
                 elapsed_ms=data["state"]["testRunDurationMs"], p95_limit_ms=args.p95_ms,
                 error_limit_percent=args.error_percent, dropped_iterations=dropped,
                 k6_exit_code=code, passed=passed, colors=rows)
@@ -152,7 +155,9 @@ def display(summary):
 def main():
     args = parse()
     with tempfile.TemporaryDirectory(prefix="color-k6-") as tmp:
-        if args.mesh_lab:
+        if args.chaos_lab:
+            code, data = run(args, "http://127.0.0.1:18081", Path(tmp))
+        elif args.mesh_lab:
             code, data = run(args, "http://127.0.0.1:18080", Path(tmp))
         elif args.environment == "local":
             with fixture() as origin:

@@ -24,9 +24,9 @@ conftest test /tmp/tfplan.json --policy policy
 generated plan with Conftest, and uploads the JSON artifacts. The human-readable Terragrunt plan
 comment remains useful for review but is not a substitute for policy evaluation.
 
-## Coverage for proposed labs
+## Lab controls
 
 The current plan rules do not bound k6 request rates, validate Istio route
-weights or limit Chaos Mesh selectors. For the [planned experiments](../ROADMAP.md#cloud-native-learning-path),
+weights or limit Chaos Mesh selectors. The [recovery lab](../terraform/modules/18-chaos-mesh/README.md) uses a Kubernetes admission policy and a fixed runner selector. For all [experiments](../ROADMAP.md#cloud-native-learning-path),
 review rendered Kubernetes resources and test limits separately. Include a
 negative test that rejects selectors outside the lab namespace.

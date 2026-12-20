@@ -129,6 +129,7 @@ kubectl -n color-app get pods,svc,ingress
 - `terraform/modules/10-observability` provisions Loki, Tempo, OpenTelemetry, S3-backed storage,
   dashboards, and alerting integrations when enabled.
 - `terraform/modules/14-elastic-stack` manages ECK and Elastic services.
+- `terraform/modules/18-chaos-mesh` owns LAB-004. Keep it off by default. Never inject faults from CI or Terraform.
 - `terraform/modules/17-cilium-hubble` targets disposable EKS only. Keep its units under `terraform/labs` outside live run-all.
 - `terraform/modules/16-istio-kiali` owns LAB-002. Keep it off by default and isolated from color-app.
 - `terraform/modules/15-log-forwarding` routes color-app logs using Fluent Bit.
