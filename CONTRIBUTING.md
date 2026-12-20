@@ -19,23 +19,22 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
 - **All changes go through a PR.** Direct pushes to `main` should be disabled via branch
   protection (require PR + passing checks + review).
 - On PR:
-  - `terraform/**` → `terragrunt-plan` posts a `run-all plan` per environment.
+  - `terraform/**` runs credential-free checks. AWS plans require separate setup.
   - `apps/**` → `docker` builds + tests images (no push).
 - On merge to `main`:
-  - `terragrunt-apply` applies **dev** automatically, then **stage** and **prod** pause for
-    approval (GitHub Environments).
+  - Terraform changes trigger **dev** apply automatically. Stage and prod require separate promotions.
   - `docker` pushes + signs images (`:<git-sha>`).
   - `app-deploy` deploys dev automatically; manual `helm` deploys stage/prod after approval.
 
 ### Local checks before opening a PR
 
+Start at the repository root. [Local checks without AWS](docs/aws-prerequisites.md#work-without-aws)
+are available before account setup. Complete the [AWS prerequisites](docs/aws-prerequisites.md)
+before running a live plan or merging deployment changes.
+
 ```bash
 # format + validate every module
-cd terraform/modules
-for m in */; do (cd "$m" && terraform fmt -recursive && terraform init -backend=false && terraform validate); done
-
-# plan an environment end-to-end
-cd terraform/live/dev && terragrunt run-all plan
+for m in terraform/modules/*/main.tf; do (cd "$(dirname "$m")" && terraform fmt -check -recursive && terraform init -backend=false && terraform validate); done
 
 # render helm chart
 helm template color-app helm/app --set imageTag=dev
