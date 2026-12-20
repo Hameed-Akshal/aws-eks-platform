@@ -1,0 +1,23 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: lab-004-podchaos}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["chaos-mesh.org"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["podchaos"]
+  validations:
+    - expression: >-
+        object.metadata.namespace == 'chaos-lab' &&
+        object.metadata.name == 'replica-check' &&
+        object.spec.action == 'pod-failure' &&
+        object.spec.mode == 'one' &&
+        object.spec.duration == '10s' &&
+        !has(object.spec.remoteCluster) &&
+        !has(object.spec.selector.pods) &&
+        object.spec.selector.namespaces == ['chaos-lab'] &&
+        object.spec.selector.labelSelectors == {'app':'target','experiment':'lab-004'}
+      message: Only the ten-second LAB-004 single-replica drill is allowed.

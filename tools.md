@@ -294,7 +294,7 @@ and requires no Terraform toggle.
 
 ## Planned cloud-native tools
 
-[Istio and Kiali](terraform/modules/16-istio-kiali/README.md) use `mesh_lab_mode`, `mesh_weights` and `mesh_kiali` in each environment. [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) use `network_lab_mode` and `network_lab_ui` on disposable clusters. Chaos Mesh remains planned. Follow the
+[Istio and Kiali](terraform/modules/16-istio-kiali/README.md) use `mesh_lab_mode`, `mesh_weights` and `mesh_kiali` in each environment. [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) use `network_lab_mode` and `network_lab_ui` on disposable clusters. [Chaos Mesh](terraform/modules/18-chaos-mesh/README.md) uses `chaos_lab_mode` with `off`, `baseline` and `ready`. Starting a fault requires a separate manual command. Follow the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for sequence and exit criteria.
 
 | Tool | What to practice | What to compare |
@@ -370,7 +370,9 @@ versions and owners.
 The Elastic Stack uses one shared version for Elasticsearch, Kibana and
 Logstash. The first report included both networking CLIs. The Cilium Helm
 chart becomes a separate check when module 17 is present in the scanned
-revision. Hubble Relay and UI ship with that chart.
+revision. Hubble Relay and UI ship with that chart. The checker also tracks
+the Chaos Mesh chart from module 18 under `updates/terraform/18-chaos-mesh`.
+Neither chart was in the original 88-entry report.
 
 ### GitHub Actions inventory
 

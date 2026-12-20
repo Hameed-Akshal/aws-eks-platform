@@ -1,0 +1,20 @@
+clusterScoped: false
+enableProfiling: false
+controllerManager:
+  targetNamespace: chaos-lab
+  enabledControllers: [podchaos]
+  enabledWebhooks: [podchaos]
+  replicaCount: 1
+  podChaos:
+    podFailure:
+      pauseImage: registry.k8s.io/pause:3.10
+webhook:
+  CRDS: [podchaos]
+  FailurePolicy: Fail
+chaosDaemon:
+  nodeSelector: {lab-004: "true"}
+  runtime: containerd
+  socketPath: /run/containerd/containerd.sock
+  mtls: {enabled: true}
+dashboard: {create: false}
+dnsServer: {create: false}

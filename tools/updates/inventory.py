@@ -82,7 +82,7 @@ def inventory():
     for key, repo in (("eks", "kubernetes/kubernetes"), ("msk_kafka", "apache/kafka"),
                       ("karpenter", "aws/karpenter-provider-aws")):
         add(key, repo, variable(key))
-    for chart, repo in (("cilium", "helm.cilium.io"), ("kiali-server", "kiali.org/helm-charts"),
+    for chart, repo in (("chaos-mesh", "charts.chaos-mesh.org"), ("cilium", "helm.cilium.io"), ("kiali-server", "kiali.org/helm-charts"),
                         ("eck-operator", "helm.elastic.co")):
         if chart == "cilium" and not (ROOT / "terraform/modules/17-cilium-hubble/main.tf").exists():
             continue
@@ -163,6 +163,7 @@ OWNERS = {
     "terraform/15-log-forwarding": "fluent-bit",
     "terraform/16-istio-kiali": "istio kiali-server",
     "terraform/17-cilium-hubble": "cilium hubble-cli cilium-cli",
+    "terraform/18-chaos-mesh": "chaos-mesh",
     "terraform/shared": "terraform opentofu terragrunt",
     "apps": "nginx-unprivileged",
     "labs/k6": "k6",

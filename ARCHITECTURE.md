@@ -187,10 +187,27 @@ Use cilium mode for policy enforcement and hubble mode to correlate the
 two HTTP outcomes with flow records. The lab excludes mesh sidecars to
 keep the results independent from Istio authorization.
 
-## Proposed experiment boundaries
+## Disposable recovery lab
 
-Kiali and Hubble sit outside the application request path. Chaos Mesh introduces
-a bounded fault only after the baseline is recorded.
+[Module 18](terraform/modules/18-chaos-mesh/README.md) runs independently
+of the mesh and networking labs. The operator starts one experiment after
+the client and both target replicas pass their baseline checks.
+
+```mermaid
+flowchart LR
+  K[k6 on loopback] --> C[Client proxy]
+  C --> S[Private target Service]
+  S --> A[Target replica A]
+  S --> B[Target replica B]
+  O[Named operator] --> G[Admission policy]
+  G --> M[Chaos Mesh controller]
+  M -. one selected replica for 10 seconds .-> A
+  R[Readiness observer] --> T[UTC timeline and k6 reports]
+```
+
+The selected replica varies. The client stays outside the fault selector.
+No fault object is created by Terraform or CI. Installation requires a
+disposable cluster because the upstream chart includes a privileged daemon.
 
 Keep the existing Helm release and ingress independent. Test CNI changes in a
 separate cluster because a namespace cannot isolate changes to node networking.

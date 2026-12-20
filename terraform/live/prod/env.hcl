@@ -3,6 +3,9 @@
 # single-environment config (account 462223589569, rifathtech.com, ACM cert).
 # =============================================================================
 locals {
+  # LAB-004 runs on a separate disposable cluster. Ready never starts a fault.
+  chaos_lab_mode = "off" # off | baseline | ready
+
   # LAB-003 uses a separate disposable cluster outside live run-all.
   network_lab_mode = "off" # off | cilium | hubble
   network_lab_ui   = false

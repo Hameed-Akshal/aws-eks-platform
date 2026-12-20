@@ -37,8 +37,12 @@ disposable EKS cluster. Set `network_lab_mode` to `cilium` for policy or
 `hubble` for flow visibility. All environments default to `off`. Production
 blocks activation. Run the dedicated lab unit separately from live deployments.
 
+For [LAB-004](terraform/modules/18-chaos-mesh/README.md), preview a ten-second
+single-replica interruption with `python3 -B labs/chaos/drill.py`. No AWS
+account is needed for the preview. The lab is off by default in every environment.
+
 **Learning path** — Grafana k6, the Loki and Elastic comparison,
-[Istio and Kiali](terraform/modules/16-istio-kiali/README.md), [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md), then Chaos Mesh. See the
+[Istio and Kiali](terraform/modules/16-istio-kiali/README.md), [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md), then [Chaos Mesh](terraform/modules/18-chaos-mesh/README.md). See the
 [roadmap](ROADMAP.md#cloud-native-learning-path) for rollout criteria.
 Before rollout, review the [Elastic prerequisites](terraform/modules/14-elastic-stack/README.md)
 and [Fluent Bit routing](terraform/modules/15-log-forwarding/README.md).
@@ -153,7 +157,7 @@ Never use `0.0.0.0/0`.
 ```text
 terraform/modules/       Reusable AWS/Kubernetes modules
 terraform/live/           Terragrunt environments and state units
-terraform/labs/           Separate disposable Cilium and Hubble units
+terraform/labs/           Separate disposable networking and recovery labs
 apps/                     Green/red/yellow Docker image sources
 helm/app/                 Supported live application Helm chart
 kubernetes/               Validation/reference manifests and policies

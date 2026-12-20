@@ -13,6 +13,7 @@ the application locally.
 ```sh
 python3 -B -m unittest discover -s tools/eks-readiness
 python3 -B tools/updates/test_updates.py
+python3 -B labs/chaos/test_drill.py
 terraform fmt -check -recursive terraform
 helm lint helm/app
 helm template color-app helm/app --set imageTag=dev > /dev/null

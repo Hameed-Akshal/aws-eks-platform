@@ -22,6 +22,7 @@ class Updates(unittest.TestCase):
             self.assertTrue(tool.branch.startswith("updates/"))
         self.assertEqual(tools["istio"].branch, "updates/terraform/16-istio-kiali")
         self.assertEqual(tools["action-actions-checkout"].branch, "updates/ci")
+        self.assertEqual(tools["chaos-mesh"].branch, "updates/terraform/18-chaos-mesh")
         self.assertIn("provider-hashicorp-aws", tools)
         self.assertTrue(tools["helm"].pins)
 

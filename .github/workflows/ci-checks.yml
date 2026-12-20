@@ -7,6 +7,7 @@ on:
       - 'terraform/**'
       - 'helm/**'
       - 'labs/k6/**'
+      - 'labs/chaos/**'
       - 'apps/*/index.html'
       - 'kubernetes/**'
       - '.github/workflows/**'
@@ -93,6 +94,13 @@ jobs:
 
       - name: Helm lint & template
         run: |
+          chaos=terraform/modules/18-chaos-mesh/chart
+          python3 -B labs/chaos/test_drill.py
+          helm lint "$chaos"
+          helm template recovery "$chaos" -n chaos-lab > /tmp/recovery-base.yaml
+          helm template recovery "$chaos" -n chaos-lab --set ready=true > /tmp/recovery-ready.yaml
+          grep -q '^kind: ValidatingAdmissionPolicy$' /tmp/recovery-ready.yaml
+          if grep -E '^kind: (PodChaos|Schedule|Workflow)$' /tmp/recovery-*.yaml; then exit 1; fi
           flow=terraform/modules/17-cilium-hubble
           python3 -B "$flow/tests/test_verdicts.py"
           helm lint "$flow/chart"
@@ -115,6 +123,7 @@ jobs:
       - name: Validate manifests
         run: |
           kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml /tmp/lab-baseline.yaml /tmp/lab-mesh.yaml
+          kubeconform -strict -summary /tmp/recovery-base.yaml /tmp/recovery-ready.yaml
           kubeconform -strict -summary /tmp/flow-policy.yaml /tmp/flow-ui.yaml
           kubeconform -strict -ignore-missing-schemas -summary kubernetes/color-app.yaml
 

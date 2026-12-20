@@ -37,7 +37,7 @@ requires an isolated target and a named operator before live execution.
 | LOG-001 | Implemented, runtime checks pending | [Loki and Elastic trial](docs/logging-backends.md) | Four modes tested offline. Measure live delivery, cost and rollback in stage. |
 | LAB-002 | Implemented, live run pending | [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) | Verified mTLS, measured traffic split and successful route rollback. |
 | LAB-003 | Implemented, live run pending | [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) | Record VPC pod addresses, DNS, HTTP and matching forwarded and policy-dropped flows. Verify recovery after recreation. |
-| LAB-004 | Planned | Chaos Mesh recovery drill | Bounded single-replica fault, alert timeline and full recovery. |
+| LAB-004 | Implemented, live run pending | [Chaos Mesh](terraform/modules/18-chaos-mesh/README.md) recovery drill | Collect before/during/after k6 reports, alert timing, two ready replicas and verified cleanup on disposable dev EKS. |
 
 ### LOG-001 rollout
 

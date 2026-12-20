@@ -243,3 +243,7 @@ Follow the [Istio and Kiali](terraform/modules/16-istio-kiali/README.md) isolati
 ## Network lab checks
 
 Run `python3 terraform/tests/network_lab.py` with Terragrunt on PATH. From module 17 run `terraform init -backend=false`, `terraform test` with Terraform 1.7+ and `python3 -B tests/test_verdicts.py`. CI checks the probe manifests and verdict parser offline. Follow the [Cilium and Hubble](terraform/modules/17-cilium-hubble/README.md) guide for live testing and recovery.
+
+## Recovery lab checks
+
+Run `python3 -B labs/chaos/test_drill.py` and `python3 terraform/tests/chaos_lab.py` with Terragrunt on PATH. From module 18 run `terraform init -backend=false` and `terraform test` with Terraform 1.7+. Render both chart modes. Keep live injection outside CI and follow the [Chaos Mesh](terraform/modules/18-chaos-mesh/README.md) stop procedure.
