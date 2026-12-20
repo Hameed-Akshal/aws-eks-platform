@@ -13,7 +13,7 @@ When adding or removing a dependency, check the [update inventory](tools.md#upda
 ## 1. Workflow (how changes ship)
 
 ```
-branch ──► edit ──► PR ──► CI checks/build ──► review ──► merge to main ──► CI apply/deploy
+branch ──► edit ──► PR ──► CI checks/build ──► review ──► merge to main ──► optional AWS deployment
 ```
 
 - **All changes go through a PR.** Direct pushes to `main` should be disabled via branch
@@ -21,7 +21,7 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
 - On PR:
   - `terraform/**` runs credential-free checks. AWS plans require separate setup.
   - `apps/**` → `docker` builds + tests images (no push).
-- On merge to `main`:
+- On merge to `main` with `AWS_DEPLOYMENT_ENABLED=true`:
   - Terraform changes trigger **dev** apply automatically. Stage and prod require separate promotions.
   - `docker` pushes + signs images (`:<git-sha>`).
   - `app-deploy` deploys dev automatically; manual `helm` deploys stage/prod after approval.
@@ -41,6 +41,11 @@ helm template color-app helm/app --set imageTag=dev
 ```
 
 ### CI scenarios (what runs when)
+
+Cloud steps below assume [AWS opt-in](docs/aws-prerequisites.md#enable-aws-workflows).
+Keep the variable false for account-free development. When editing workflows,
+run `ruby .github/scripts/check_aws_gate.rb` to check the job conditions.
+Keep credential-free tests independent of the switch.
 
 **1. Initial provisioning / any `terraform/**` change**
 - PR → `ci-checks` runs static checks without AWS credentials; `infracost` may post a cost delta if configured.

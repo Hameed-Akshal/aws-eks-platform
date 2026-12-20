@@ -11,6 +11,11 @@ and demonstrated by a small three-color application in Amazon ECR.
 
 ## No AWS account yet?
 
+**AWS deployment is off by default.** Leave the repository variable
+`AWS_DEPLOYMENT_ENABLED` set to `false` to keep cloud jobs skipped while CI
+runs. Read [how to enable AWS workflows](docs/aws-prerequisites.md#enable-aws-workflows)
+before switching it on.
+
 Start with [local checks that run without AWS](docs/aws-prerequisites.md#work-without-aws).
 Live Terragrunt plans, deployments and EKS tests require an authorized account.
 Complete the [AWS setup checklist](docs/aws-prerequisites.md) before provisioning.
@@ -49,7 +54,7 @@ and [Fluent Bit routing](terraform/modules/15-log-forwarding/README.md).
 
 ```text
 Pull request -> plan / security checks -> review -> merge
-             -> dev automation -> stage approval -> production approval
+             -> AWS opt-in -> dev automation -> stage approval -> production approval
 ```
 
 ## Highlights
@@ -139,7 +144,7 @@ Detailed dependency, ownership, and verification diagrams are in [ARCHITECTURE.m
 
 | Environment | Purpose | EKS API | Runner | Promotion |
 |---|---|---|---|---|
-| `dev` | Fast iteration and public-runner testing | Public, CIDR-restricted | GitHub-hosted `ubuntu-latest` | Automatic |
+| `dev` | Fast iteration and public-runner testing | Public, CIDR-restricted | GitHub-hosted `ubuntu-latest` | Automatic when enabled |
 | `stage` | Production-like validation | Private-only | `self-hosted`, `linux`, `eks-private` | Required approval |
 | `prod` | Production | Private-only | `self-hosted`, `linux`, `eks-private` | Required approval |
 
@@ -172,9 +177,9 @@ runner/linux/             EC2/WarpBuild private runner setup and dry run
 |---|---|
 | `terragrunt-plan.yml` | Manual plans from `main` for all environments |
 | `terraform-policy.yml` | Manual Conftest plan checks on `main`, without raw plan uploads |
-| `terragrunt-apply.yml` | Automatic dev apply; stage/prod manually dispatched after an approved promotion PR |
+| `terragrunt-apply.yml` | Opt-in dev apply; stage/prod manually dispatched after an approved promotion PR |
 | `docker.yml` | Build, test, scan, push, sign, and SBOM-attest images |
-| `app-deploy.yml` | Automatic digest-verified dev deployment |
+| `app-deploy.yml` | Opt-in digest-verified dev deployment |
 | `helm.yml` | Environment-gated digest-verified Helm deployment |
 | `policy-deploy.yml` | Environment-gated Kyverno policy deployment |
 | `runtime-verify.yml` | EKS, Helm, rollout, and policy verification |
