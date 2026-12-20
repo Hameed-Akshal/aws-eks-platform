@@ -126,8 +126,8 @@ changes and test recovery before switching.
 2. Inventory existing collectors, including the CloudWatch add-on. Choose one
    owner for each input and destination. Redact secrets before creating copies.
    Use encrypted connections, private viewers and separate write and read roles.
-3. Emit a known number of synthetic events with unique IDs. Use k6 to produce
-   repeatable traffic. Count emitted log events separately from HTTP requests.
+3. Emit a known number of synthetic events with unique IDs. Use the [k6 runner](../labs/k6/README.md) to produce
+   repeatable traffic on the approved stage host. Count emitted log events separately from HTTP requests.
 4. Run the same searches on both backends. Measure the 95th percentile (p95),
    the time within which 95% of queries finish. Include a service search, an
    ID lookup and a broad text search. Use the same time range and repeat count.

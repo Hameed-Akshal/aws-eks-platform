@@ -126,11 +126,28 @@ private environment boundaries, and documented exceptions. See `AGENTS.md`, `too
 
 See `nextsteps.md` for the ticket-style execution board.
 
+## Grafana k6 test paths
+
+The [LAB-001 runner](labs/k6/README.md) selects one target per run. The local
+server reads the same HTML files as the Docker builds. Only an explicit lab
+run traverses ingress and the Kubernetes Services. Both paths check the
+expected color title and HTTP status. Results stay on the generator.
+
+```mermaid
+flowchart LR
+  Runner[Python runner] --> K[k6 fixed arrival rate]
+  K -->|Local or CI| Loop[Loopback HTML fixture]
+  K -->|Confirmed dev or stage host| Ingress[HTTPS lab ingress]
+  Ingress --> Services[Color Services]
+  Services --> Pods[nginx pods]
+  K --> Report[Per-color table and optional JSON]
+```
+
 ## Proposed experiment boundaries
 
-In the [planned lab](ROADMAP.md#cloud-native-learning-path), k6 sends requests
-to a dedicated test endpoint. Istio controls routing and mTLS. Kiali reads mesh
-telemetry. Cilium enforces the selected network policy and Hubble observes flows.
+The [later labs](ROADMAP.md#cloud-native-learning-path) reuse that baseline.
+Istio would control routing and mTLS. Kiali would read mesh telemetry.
+Cilium would enforce network policy and Hubble would observe flows.
 Kiali and Hubble sit outside the application request path. Chaos Mesh introduces
 a bounded fault only after the baseline is recorded.
 

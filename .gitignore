@@ -44,3 +44,7 @@ terraform.rc
 
 # Local OpenCode server state and credentials.
 .opencode/server.lock.json
+
+# Local k6 lab runs
+/labs/k6/__pycache__/
+/labs/k6/results/

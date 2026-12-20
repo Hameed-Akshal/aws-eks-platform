@@ -6,6 +6,8 @@ on:
     paths:
       - 'terraform/**'
       - 'helm/**'
+      - 'labs/k6/**'
+      - 'apps/*/index.html'
       - 'kubernetes/**'
       - '.github/workflows/**'
       - '.github/actionlint.yaml'
@@ -101,3 +103,28 @@ jobs:
         run: |
           kubeconform -strict -ignore-missing-schemas -summary /tmp/rendered.yaml
           kubeconform -strict -ignore-missing-schemas -summary kubernetes/color-app.yaml
+
+  k6-baseline:
+    name: k6 color baseline (loopback only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified k6
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/k6.tar.gz"
+          curl -fsSL --retry 2 https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz -o "$archive"
+          echo "5a5ecf23529ccf93135bc7e5b0c1cd5126ecf5f2672e22eed1556a0ab74abb87  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" k6-v2.4.0-linux-amd64/k6
+          echo "$RUNNER_TEMP/k6-v2.4.0-linux-amd64" >> "$GITHUB_PATH"
+      - name: Test limits and failure handling
+        run: python3 -B -m unittest discover -s labs/k6 -v
+      - name: Measure the three local pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 labs/k6/run.py | tee -a "$GITHUB_STEP_SUMMARY"

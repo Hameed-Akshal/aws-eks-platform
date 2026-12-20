@@ -328,7 +328,9 @@ flowchart TB
 ## Practice with the color app
 
 For the logging lab, start with the [environment table](docs/logging-backends.md#environment-plan)
-and compare the same event in Grafana and Kibana. For load testing, start with [LAB-001](ROADMAP.md#cloud-native-learning-path). Trace
+and compare the same event in Grafana and Kibana. For [LAB-001](labs/k6/README.md), install k6 v2.4.0 and run
+`python3 labs/k6/run.py` from the repository root. Check that all three rows
+show zero failures. This measures local files served over HTTP. Next, trace
 `/green/index.html` from the Helm ingress to its Service and pod. Repeat for
 red and yellow. Write down which response content proves each route is correct.
 Then sketch where k6 would measure latency, Kiali would show a service edge
