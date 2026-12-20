@@ -77,8 +77,8 @@ data:
         Host platform-es-http.elastic-logs.svc
         Port 9200
         tls.ca_file /certs/tls.crt
-        HTTP_User ${ES_USER}
-        HTTP_Passwd ${ES_PASSWORD}
+        HTTP_User __WRITER_USER__
+        HTTP_Passwd __WRITER_PASSWORD__
         Logstash_Format On
         Logstash_Prefix logstash-platform
         Suppress_Type_Name On

@@ -32,8 +32,15 @@ post-upgrade Job waits for HTTPS, then applies index and snapshot policies.
 
 ECK reads the [file realm](https://www.elastic.co/docs/deploy-manage/users-roles/cluster-or-deployment-auth/file-based)
 users and the chart's role definitions. Kibana users need separate access.
-When rotating credentials, restart clients that consume them as environment
-variables. Rerun the lifecycle hook on a reviewed chart upgrade.
+The exporter reads a private argument file from a memory-backed volume. Its
+init container URL-encodes the login for a fixed Elasticsearch endpoint.
+The exporter expands the file internally. Its health probes check `/healthz`
+on port 9114. Verify Elasticsearch connectivity separately via Prometheus.
+
+After rotating credentials, wait for ECK to reconcile and roll the affected
+exporter Deployment or forwarder DaemonSet to regenerate its files. Drain
+forwarder buffers before a rollout. Rerun the lifecycle hook on a reviewed
+chart upgrade.
 
 ## Storage and retention
 

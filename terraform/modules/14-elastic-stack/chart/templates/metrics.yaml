@@ -16,13 +16,44 @@ spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
         seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: prepare-config
+          image: docker.io/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts:
+            - {name: login, mountPath: /login, readOnly: true}
+            - {name: runtime, mountPath: /runtime}
+          command: ["python3", "-IB", "-c"]
+          args:
+            - |
+              import os
+              from pathlib import Path
+              os.umask(0o077)
+              login_dir = Path("/login")
+              user, password = ((login_dir / key).read_text() for key in ("username", "password"))
+              if not user or not password:
+                  raise SystemExit("Empty Elasticsearch credentials")
+              from urllib.parse import quote
+              login = quote(user, safe="") + ":" + quote(password, safe="")
+              Path("/runtime/exporter.args").write_text(
+                  "--es.uri=https://" + login + "@platform-es-http.elastic-logs.svc:9200" + chr(10))
       containers:
         - name: exporter
           image: quay.io/prometheuscommunity/elasticsearch-exporter:v1.11.0@sha256:a056739b095df4baaa076f0b31321394233da9a240eeada2623d1b028b7ee7a6
           imagePullPolicy: Always
           args:
-            - --es.uri=https://platform-es-http.elastic-logs.svc:9200
+            # Kingpin expands this file inside the exporter, keeping the URI out of argv.
+            - "@/runtime/exporter.args"
             - --es.ca=/certs/tls.crt
             - --es.all
           ports:
@@ -34,16 +65,28 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
-          env:
-            - name: ES_USERNAME
-              valueFrom:
-                secretKeyRef: {name: platform-metrics, key: username}
-            - name: ES_PASSWORD
-              valueFrom:
-                secretKeyRef: {name: platform-metrics, key: password}
+          readinessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 30
+            timeoutSeconds: 3
+            failureThreshold: 3
           volumeMounts:
+            - {name: runtime, mountPath: /runtime, readOnly: true}
             - {name: certificates, mountPath: /certs, readOnly: true}
       volumes:
+        - name: login
+          secret:
+            secretName: platform-metrics
+            defaultMode: 0440
+            items:
+              - {key: username, path: username}
+              - {key: password, path: password}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
         - name: certificates
           secret: {secretName: platform-es-http-certs-public}
 ---

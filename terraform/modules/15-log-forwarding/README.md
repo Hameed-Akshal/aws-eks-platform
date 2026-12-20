@@ -40,6 +40,14 @@ Restrict access and assess transport requirements before production rollout.
 The direct Elasticsearch output uses the [writer Secret](../14-elastic-stack/README.md)
 and ECK public trust certificate. Daily indices use the prefix `logstash-platform-`.
 
+For direct Elasticsearch delivery, the init container reads the mounted
+`platform-writer` username and password and writes a mode 0600 configuration
+to a memory-backed volume. Generate single-line credentials using letters,
+digits or `_.+/@%:=,!~-` without trailing newlines. Other characters cause
+startup to fail to prevent configuration injection. Use high-entropy URL-safe
+random passwords. After rotation, drain the queues and roll the DaemonSet.
+Loki-only and Logstash routes do not mount the writer credentials.
+
 ## Optional Logstash
 
 Set `enable_logstash = true` only with an Elastic destination. Provision

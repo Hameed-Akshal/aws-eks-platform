@@ -3,7 +3,11 @@ import json
 import os
 import re
 from pathlib import Path
+import secrets
 import shlex
+import sys
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 import subprocess
 
 import jsonschema
@@ -22,6 +26,50 @@ def resource(items, kind):
     return next(item for item in items if item["kind"] == kind)
 
 
+def check_file_login(spec, items):
+    container, = spec["containers"]
+    exporter = container["name"] == "exporter"
+    if exporter:
+        for probe in ("readinessProbe", "livenessProbe"):
+            assert container[probe]["httpGet"] == {"path": "/healthz", "port": "metrics"}
+    volumes = {v["name"]: v for v in spec["volumes"]}
+    needs_login = exporter or "Name es" in resource(items, "ConfigMap")["data"]["fluent-bit.conf"]
+    if not needs_login:
+        assert "login" not in volumes and "runtime" not in volumes and not spec.get("initContainers")
+        return
+    assert volumes["runtime"]["emptyDir"]["medium"] == "Memory"
+    expected = "platform-metrics" if exporter else "platform-writer"
+    assert volumes["login"]["secret"]["secretName"] == expected
+    mounts = {v["name"]: v for v in container["volumeMounts"]}
+    assert "login" not in mounts and mounts["runtime"]["readOnly"]
+    init, = spec["initContainers"]
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        for name in ("runtime", "login", "config"):
+            (root / name).mkdir()
+        user = "test-user"
+        secret = secrets.token_urlsafe(24) + ("@:/ %" if exporter else "")
+        (root / "login/username").write_text(user)
+        (root / "login/password").write_text(secret)
+        if not exporter:
+            config = resource(items, "ConfigMap")["data"]["fluent-bit.conf"]
+            (root / "config/fluent-bit.conf").write_text(config)
+        script = init["args"][0].replace('Path("/', 'Path("')
+        command = [sys.executable, *init["command"][1:], script]
+        subprocess.run(command, cwd=root, check=True)
+        path = container["args"][0].lstrip("@") if exporter else container["args"][1]
+        output = root / path.lstrip("/")
+        assert output.stat().st_mode & 0o777 == 0o600
+        data = output.read_text()
+        if exporter:
+            assert container["args"][0].startswith("@")
+            assert data == f"--es.uri=https://{user}:{quote(secret, safe='')}@platform-es-http.elastic-logs.svc:9200\n"
+        else:
+            assert f"HTTP_User {user}\n" in data and f"HTTP_Passwd {secret}\n" in data
+            (root / "login/password").write_text("reject\n[OUTPUT]")
+            assert subprocess.run(command, cwd=root, capture_output=True).returncode != 0
+
+
 def check_workloads(items):
     for item in items:
         if item["kind"] != "StorageClass":
@@ -30,13 +78,15 @@ def check_workloads(items):
             continue
         template = item["spec"]["template"]
         spec = template["spec"]
-        for container in spec["containers"]:
+        for container in spec.get("initContainers", []) + spec["containers"]:
+            assert "secretKeyRef" not in json.dumps(container) and "envFrom" not in container
             security = dict(spec["securityContext"], **container["securityContext"])
             assert security["runAsNonRoot"] and security["runAsUser"] >= 10000
             assert re.search(r"@sha256:[a-f0-9]{64}$", container["image"])
             assert container["imagePullPolicy"] == "Always"
         if item["kind"] == "Job":
             continue
+        check_file_login(spec, items)
         policy = resource(items, "NetworkPolicy")["spec"]
         assert policy["podSelector"]["matchLabels"] == template["metadata"]["labels"]
         assert policy["policyTypes"] == ["Ingress"]
