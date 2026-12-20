@@ -8,6 +8,8 @@ architecture and [tools.md](tools.md) for the tool catalog.
 
 ---
 
+When adding or removing a dependency, check the [update inventory](tools.md#update-checker-coverage). Keep the checker and its branch mapping on `updates/ci` and the matching catalog edits on `updates/docs`. Link the two PRs.
+
 ## 1. Workflow (how changes ship)
 
 ```

@@ -97,6 +97,8 @@ recovery procedure where needed.
 
 ## Weekly update report
 
+Find your component in the [tool coverage table](../tools.md#update-checker-coverage) or the [GitHub Actions inventory](../tools.md#github-actions-inventory). Each row identifies the branch for the fix.
+
 After the CI change merges into main, open **Actions → Platform update
 report**. It runs Mondays at 05:23 UTC (10:53 IST) and supports **Run
 workflow**. The run summary groups components by maintenance branch.

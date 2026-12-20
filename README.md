@@ -168,6 +168,10 @@ runner/linux/             EC2/WarpBuild private runner setup and dry run
 All workflow actions are pinned to commit SHAs. The inventory is maintained in
 [`.github/workflows/actions.lock`](.github/workflows/actions.lock).
 
+## Tool update coverage
+
+The [coverage table](tools.md#update-checker-coverage) lists the tools and GitHub Actions checked for upstream releases, their maintenance branches and the checks that require live environment access.
+
 ## Security Model
 
 - Dev public EKS access is CIDR-restricted; stage/prod are private-only.
