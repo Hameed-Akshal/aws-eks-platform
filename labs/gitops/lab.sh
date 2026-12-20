@@ -5,18 +5,18 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 cluster=color-app-gitops
 lab_mode=gitops
 rollouts=false
-if [[ "${2:-}" == --rollouts ]]; then
-  cluster=color-app-rollouts
-  lab_mode=rollouts
-  rollouts=true
-elif [[ $# -gt 1 ]]; then
-  echo "Only --rollouts is supported as a second argument" >&2
-  exit 2
-fi
+gateway=false
+case "${2:-}" in
+  --rollouts) cluster=color-app-rollouts; lab_mode=rollouts; rollouts=true ;;
+  --gateway) cluster=color-app-gateway; lab_mode=gateway; gateway=true ;;
+  "") ;;
+  *) echo "Expected --rollouts or --gateway" >&2; exit 2 ;;
+esac
+[[ $# -le 2 ]] || exit 2
 case "${1:-}" in
   down) exec bash labs/kind/lab.sh "$lab_mode-down" ;;
   up) ;;
-  *) echo "Usage: bash labs/gitops/lab.sh {up|down} [--rollouts]" >&2; exit 2 ;;
+  *) echo "Usage: bash labs/gitops/lab.sh {up|down} [--rollouts|--gateway]" >&2; exit 2 ;;
 esac
 
 revision=$(git rev-parse HEAD)
@@ -37,6 +37,8 @@ export KUBECONFIG="$scratch/kubeconfig"
 kind get kubeconfig --name "$cluster" > "$KUBECONFIG"
 if "$rollouts"; then
   bash labs/rollouts/drill.sh install "$scratch" "$revision"
+elif "$gateway"; then
+  bash labs/gateway/check.sh install "$scratch"
 fi
 
 curl --fail --silent --show-error --location --max-time 60 \
@@ -75,6 +77,8 @@ spec:
         - name: greenImageTag
           value: "$revision"
           forceString: true
+        - name: gatewayEnabled
+          value: "$gateway"
   destination:
     server: https://kubernetes.default.svc
     namespace: argocd
@@ -99,6 +103,8 @@ for ((attempt=0; attempt<90; attempt++)); do
     bash labs/kind/lab.sh "$lab_mode-smoke"
     if "$rollouts"; then
       bash labs/rollouts/drill.sh exercise "$scratch" "$revision"
+    elif "$gateway"; then
+      bash labs/gateway/check.sh smoke "$scratch"
     fi
     exit 0
   fi

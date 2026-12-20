@@ -79,3 +79,7 @@ podSecurityStandard: restricted
 # Optional basic canary for green on the disposable Kind GitOps lab.
 rollouts:
   enabled: false
+
+# Enable only in the disposable Gateway API lab.
+gateway:
+  enabled: false
