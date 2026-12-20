@@ -12,7 +12,7 @@ and demonstrated by a small three-color application in Amazon ECR.
 ## Local Kubernetes
 
 Deploy and test the three color apps on a Docker-backed cluster without AWS.
-See the [Kind lab](labs/kind/README.md).
+See the [Kind lab](labs/kind/README.md). The [local GitOps lab](labs/gitops/README.md) deploys the same chart through Argo CD.
 
 ## No AWS account yet?
 

@@ -28,7 +28,7 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
 
 ### Local checks before opening a PR
 
-Run the [Kind smoke test](labs/kind/README.md) when changing the application chart or images.
+Run the [Kind smoke test](labs/kind/README.md) when changing the application chart or images. For changes to the local Argo CD configuration, use the [GitOps smoke test](labs/gitops/README.md) with a published commit.
 
 Start at the repository root. [Local checks without AWS](docs/aws-prerequisites.md#work-without-aws)
 are available before account setup. Complete the [AWS prerequisites](docs/aws-prerequisites.md)
