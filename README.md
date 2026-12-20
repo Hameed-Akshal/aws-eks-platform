@@ -1,5 +1,7 @@
 # Terraform EKS Platform
 
+Use the [maintenance branch directory](docs/maintenance-branches.md) to choose a branch, find merged changes and revert one PR.
+
 **Production-oriented Amazon EKS platform for immutable workloads, secure delivery, and repeatable
 environment promotion.** Managed with **OpenTofu + Terragrunt**, delivered with GitHub Actions,
 and demonstrated by a small three-color application in Amazon ECR.
@@ -171,6 +173,10 @@ runner/linux/             EC2/WarpBuild private runner setup and dry run
 
 All workflow actions are pinned to commit SHAs. The inventory is maintained in
 [`.github/workflows/actions.lock`](.github/workflows/actions.lock).
+
+## Tool update coverage
+
+The [coverage table](tools.md#update-checker-coverage) lists the tools and GitHub Actions checked for upstream releases, their maintenance branches and the checks that require live environment access.
 
 ## Security Model
 

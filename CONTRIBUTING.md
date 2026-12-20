@@ -1,10 +1,14 @@
 # Contributing & Runbook
 
+Use [one maintenance branch per area](docs/maintenance-branches.md) and one reversible change per PR. Documentation-only changes use `updates/docs`.
+
 How to work in this repo: the PR workflow, adding modules/environments, enabling
 add-ons, handling secrets, and troubleshooting. See [README.md](README.md) for
 architecture and [tools.md](tools.md) for the tool catalog.
 
 ---
+
+When adding or removing a dependency, check the [update inventory](tools.md#update-checker-coverage). Keep the checker and its branch mapping on `updates/ci` and the matching catalog edits on `updates/docs`. Link the two PRs.
 
 ## 1. Workflow (how changes ship)
 

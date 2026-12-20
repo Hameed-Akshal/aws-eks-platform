@@ -1,5 +1,7 @@
 # Tools & Add-ons
 
+See [update checker coverage](#update-checker-coverage) for the tools, GitHub Actions and maintenance branches in the weekly report.
+
 Every tool/add-on used in this platform, grouped by area. "Toggle" = the `env.hcl`
 variable that enables it (optional add-ons default off).
 
@@ -319,3 +321,80 @@ both routes. ELK means Elasticsearch, Logstash and Kibana.
 
 Elastic APM and an MSK ingestion buffer remain separate future options.
 Neither is a prerequisite for comparing application logs.
+
+## Update checker coverage
+
+The [first full report](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50633476927)
+checked **88 entries** across 73 tools, charts, images, modules and providers
+plus 15 GitHub Actions. It found 38 newer upstream versions, 24 matching
+pins and 26 entries requiring review. All lookups succeeded. These counts
+describe that run. Check the latest **Platform update report** for current versions.
+
+### Tools and technologies by maintenance branch
+
+Use the branch in the last column for a fix. A tool can appear in more than
+one role. For example, the Velero chart and the CLI used by CI have separate
+versions and owners.
+
+| Area | Components checked | Maintenance branch |
+|---|---|---|
+| Application image | NGINX Unprivileged | `updates/apps` |
+| IaC tooling | Terraform, OpenTofu, Terragrunt | `updates/terraform/shared` |
+| Terraform providers | AWS, TLS, Helm, Kubernetes, gavinbunney/kubectl | `updates/terraform/shared` |
+| Kubernetes version | Amazon EKS Kubernetes minor version | `updates/terraform/02-eks` |
+| Core EKS add-ons | AWS VPC CNI, CoreDNS, kube-proxy, EBS CSI Driver, EKS Pod Identity Agent | `updates/terraform/05-addons` |
+| Add-on module | AWS EKS Blueprints Addons | `updates/terraform/05-addons` |
+| Ingress and certificates | AWS Load Balancer Controller, ExternalDNS, cert-manager | `updates/terraform/05-addons` |
+| Policy and secrets | OPA Gatekeeper, External Secrets Operator | `updates/terraform/05-addons` |
+| Monitoring | kube-prometheus-stack, Prometheus, Alertmanager, Grafana | `updates/terraform/05-addons` |
+| Delivery, scaling and backup | Argo Rollouts, Vertical Pod Autoscaler, Velero chart | `updates/terraform/05-addons` |
+| Platform services | Argo CD, ingress-nginx, Metrics Server, KEDA | `updates/terraform/06-platform` |
+| Security and cost | Kyverno, Falco, Trivy Operator, OpenCost | `updates/terraform/06-platform` |
+| Node autoscaling | Karpenter, Cluster Autoscaler, Terraform AWS EKS module | `updates/terraform/07-autoscaler` |
+| Telemetry | Grafana Loki, Grafana Tempo, OpenTelemetry Collector | `updates/terraform/10-observability` |
+| Streaming | Apache Kafka version configured for Amazon MSK | `updates/terraform/11-msk` |
+| Elastic observability | ECK Operator, Elastic Stack (Elasticsearch, Kibana and Logstash), Elasticsearch Exporter | `updates/terraform/14-elastic-stack` |
+| Log forwarding | Fluent Bit | `updates/terraform/15-log-forwarding` |
+| Service mesh | Istio, Kiali Server | `updates/terraform/16-istio-kiali` |
+| Networking clients | Cilium CLI, Hubble CLI | `updates/terraform/17-cilium-hubble` |
+| Kubernetes manifests | Kustomize | `updates/kubernetes` |
+| Load testing | Grafana k6 | `updates/labs/k6` |
+| Policy testing | Conftest, Open Policy Agent | `updates/policy` |
+| Runner utilities | AWS CLI, jq | `updates/runner` |
+| Shared utilities | Python, curl | `updates/tools` |
+| CI deployment tools | Helm CLI, kubectl, Velero CLI | `updates/ci` |
+| CI validation | actionlint, kubeconform, TFLint, Checkov, tfsec | `updates/ci` |
+| CI security and cost | Cosign, Gitleaks, Trivy, Infracost | `updates/ci` |
+| Container builds | Docker, Buildx | `updates/ci` |
+
+The Elastic Stack uses one shared version for Elasticsearch, Kibana and
+Logstash. The first report included both networking CLIs. The Cilium Helm
+chart becomes a separate check when module 17 is present in the scanned
+revision. Hubble Relay and UI ship with that chart.
+
+### GitHub Actions inventory
+
+All 15 action dependencies below use `updates/ci`. The checker reads the
+release comment alongside each commit SHA. Keep both in sync with the
+action lockfile when upgrading.
+
+| Area | Actions |
+|---|---|
+| Repository and dependency review | `actions/checkout`, `actions/dependency-review-action` |
+| Security scanning | `aquasecurity/tfsec-action`, `aquasecurity/trivy-action`, `gitleaks/gitleaks-action` |
+| AWS authentication | `aws-actions/amazon-ecr-login`, `aws-actions/configure-aws-credentials` |
+| Kubernetes tooling | `azure/setup-helm`, `azure/setup-kubectl` |
+| Container builds | `docker/build-push-action`, `docker/setup-buildx-action` |
+| Infrastructure, cost and signing | `gruntwork-io/terragrunt-action`, `infracost/actions/setup`, `sigstore/cosign-installer`, `terraform-linters/setup-tflint` |
+
+### What needs manual verification
+
+- Compare EKS and MSK candidates with AWS support in the target region.
+  Check installed add-ons, node AMIs and kernel versions separately.
+- Inspect versions inherited from managed services or provider constraints.
+  The checker reads repository files and upstream metadata without querying a cluster.
+- Verify image variants and digests, including rebuilds under the same tag.
+  Test compatibility and rollback before applying an upgrade.
+
+See the [weekly report guide](docs/maintenance-branches.md#weekly-update-report)
+for the schedule, result labels and how to choose a PR scope.
