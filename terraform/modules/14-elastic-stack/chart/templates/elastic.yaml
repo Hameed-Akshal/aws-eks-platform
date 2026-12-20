@@ -15,6 +15,7 @@ volumeBindingMode: WaitForFirstConsumer
 apiVersion: v1
 kind: Secret
 metadata:
+  namespace: elastic-logs
   name: platform-log-roles
 stringData:
   roles.yml: |
@@ -35,6 +36,7 @@ stringData:
 apiVersion: v1
 kind: ServiceAccount
 metadata:
+  namespace: elastic-logs
   name: platform-snapshots
 automountServiceAccountToken: false
 ---
@@ -42,6 +44,7 @@ automountServiceAccountToken: false
 apiVersion: elasticsearch.k8s.elastic.co/v1
 kind: Elasticsearch
 metadata:
+  namespace: elastic-logs
   name: platform
 spec:
   version: {{ .Chart.AppVersion | quote }}
@@ -107,6 +110,7 @@ spec:
 apiVersion: kibana.k8s.elastic.co/v1
 kind: Kibana
 metadata:
+  namespace: elastic-logs
   name: platform
 spec:
   version: {{ .Chart.AppVersion | quote }}

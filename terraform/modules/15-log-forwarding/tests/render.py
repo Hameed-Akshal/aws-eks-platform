@@ -1,6 +1,7 @@
 """Offline chart integration tests. Run with Helm 3, PyYAML and jsonschema."""
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -19,6 +20,34 @@ def render(chart, values):
 
 def resource(items, kind):
     return next(item for item in items if item["kind"] == kind)
+
+
+def check_workloads(items):
+    for item in items:
+        if item["kind"] != "StorageClass":
+            assert item["metadata"]["namespace"] == "elastic-logs"
+        if item["kind"] not in {"DaemonSet", "Job", "Deployment"}:
+            continue
+        template = item["spec"]["template"]
+        spec = template["spec"]
+        for container in spec["containers"]:
+            security = dict(spec["securityContext"], **container["securityContext"])
+            assert security["runAsNonRoot"] and security["runAsUser"] >= 10000
+            assert re.search(r"@sha256:[a-f0-9]{64}$", container["image"])
+            assert container["imagePullPolicy"] == "Always"
+        if item["kind"] == "Job":
+            continue
+        policy = resource(items, "NetworkPolicy")["spec"]
+        assert policy["podSelector"]["matchLabels"] == template["metadata"]["labels"]
+        assert policy["policyTypes"] == ["Ingress"]
+        if any(x["kind"] == "ServiceMonitor" for x in items):
+            rule, = policy["ingress"]
+            assert rule["ports"][0]["port"] == spec["containers"][0]["ports"][0]["containerPort"]
+            peer, = rule["from"]
+            assert peer["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"] == "kube-prometheus-stack"
+            assert peer["podSelector"]["matchLabels"]["app.kubernetes.io/name"] == "prometheus"
+        else:
+            assert policy["ingress"] == []
 
 
 def schema_check(obj, schema):
@@ -48,6 +77,7 @@ for logstash in (False, True):
             values["snapshot"] = dict(region="us-east-2", bucket="test-logs", prefix="example",
                                       role_arn="arn:aws:iam::123456789012:role/example")
         stack = render(modules / "14-elastic-stack/chart", values)
+        check_workloads(stack)
         for item in stack:
             if operator and "elastic.co/" in item["apiVersion"]:
                 schema_check(item, schemas[item["kind"], item["apiVersion"].split("/")[1]])
@@ -68,6 +98,7 @@ for loki, elastic, logstash in [(True, False, False), (False, True, False),
                                  (True, True, False), (True, True, True)]:
     agent = render(modules / "15-log-forwarding/chart",
                    dict(loki=loki, elastic=elastic, logstash=logstash, monitor=True))
+    check_workloads(agent)
     config = resource(agent, "ConfigMap")["data"]["fluent-bit.conf"]
     assert config.count("[OUTPUT]") == int(loki) + int(elastic)
     assert ("Name loki" in config) == loki
@@ -77,4 +108,5 @@ for loki, elastic, logstash in [(True, False, False), (False, True, False),
     assert ("HTTP_Passwd" in config) == (elastic and not logstash)
     assert resource(agent, "DaemonSet")["spec"]["template"]["spec"]["automountServiceAccountToken"] is False
     assert resource(agent, "ServiceMonitor")
-print("Passed 8 chart combinations. ECK CRD validation:", bool(operator))
+check_workloads(render(modules / "15-log-forwarding/chart", {"monitor": False}))
+print("Passed 9 chart combinations. ECK CRD validation:", bool(operator))

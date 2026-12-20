@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
+  namespace: elastic-logs
   name: platform-forwarder
 spec:
   selector:
@@ -14,13 +15,17 @@ spec:
       automountServiceAccountToken: false
       nodeSelector: {kubernetes.io/os: linux}
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: fluent-bit
-          image: "cr.fluentbit.io/fluent/fluent-bit:{{ .Chart.AppVersion }}"
+          image: docker.io/fluent/fluent-bit:4.2.3@sha256:a5761fa961cb22dd0875883a4d446b1acd99d4935d77358aa9f50ee177e44fe2
+          imagePullPolicy: Always
           args: ["-c", "/config/fluent-bit.conf"]
           securityContext:
-            runAsUser: 0
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}

@@ -9,8 +9,19 @@ Review actual nginx log content and CloudWatch collection before enabling
 production traffic.
 
 The agent reads node log directories through read-only host mounts. It runs
-as UID 0 with all capabilities dropped, a read-only root filesystem and no
-service account token. Restrict modifications to this workload. A restricted
+as UID and GID 10001 with all capabilities dropped, a read-only root filesystem
+and no service account token. The buffer volume uses fsGroup 10001. Check
+that this identity can traverse the log directories and read the target logs
+on each node image, including after rotation. If needed, provision scoped
+read ACLs in the node configuration. Never make all node logs world-readable.
+Verify a fresh test record reaches both destinations.
+
+The ingress policy allows only Prometheus pods labeled
+`app.kubernetes.io/name=prometheus` in `kube-prometheus-stack` to reach TCP 2020.
+With monitoring disabled, the policy denies incoming traffic. Confirm that
+the cluster network plugin enforces NetworkPolicy and check scrape health.
+
+Restrict modifications to this workload. A restricted
 Pod Security namespace will reject hostPath volumes. Do not relax the
 application namespace to make the agent run.
 
