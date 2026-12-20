@@ -16,6 +16,7 @@ env:
 
 jobs:
   drift:
+    if: vars.AWS_DEPLOYMENT_ENABLED == 'true'
     name: Plan (${{ matrix.environment }})
     # Private EKS endpoints require VPC-connected runners.
     runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}

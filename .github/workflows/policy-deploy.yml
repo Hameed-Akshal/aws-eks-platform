@@ -26,7 +26,7 @@ env:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: vars.AWS_DEPLOYMENT_ENABLED == 'true' && github.ref == 'refs/heads/main'
     # Private EKS API requires a VPC-connected runner.
     runs-on: ${{ inputs.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     environment: ${{ inputs.environment == 'prod' && 'production' || inputs.environment }}

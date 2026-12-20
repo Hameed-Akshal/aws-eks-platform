@@ -20,7 +20,7 @@ env:
 jobs:
   plan-policy:
     name: Policy (${{ matrix.environment }})
-    if: github.ref == 'refs/heads/main'
+    if: vars.AWS_DEPLOYMENT_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","eks-private"]') }}
     strategy:
       fail-fast: false
