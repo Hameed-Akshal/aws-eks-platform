@@ -75,6 +75,7 @@ contributes and the [review checklist](CONTRIBUTING.md#experiment-review) for PR
 - **AWS WAF** on the public load balancer.
 - Enforce **Cosign verify** (flip the Kyverno policy from Audit to Enforce) + SLSA provenance.
 - kube-bench / Kubescape CIS compliance scanning in CI.
+- [Kyverno policy testing](labs/kyverno/README.md) covers offline fixtures and admission on disposable Kind.
 - Secret rotation, SOPS for any at-rest secrets, per-workflow **least-privilege CI roles**.
 
 ## Networking / mesh

@@ -64,13 +64,17 @@ spec:
               namespaces: [color-app]
       validate:
         message: "Readiness and liveness probes are required."
-        pattern:
-          spec:
-            containers:
-              - readinessProbe:
-                  "?*": "?*"
-                livenessProbe:
-                  "?*": "?*"
+        foreach:
+          - list: request.object.spec.containers
+            deny:
+              conditions:
+                any:
+                  - key: "{{ length(keys(element.readinessProbe || `{}`)) }}"
+                    operator: Equals
+                    value: 0
+                  - key: "{{ length(keys(element.livenessProbe || `{}`)) }}"
+                    operator: Equals
+                    value: 0
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy

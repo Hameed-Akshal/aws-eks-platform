@@ -1,0 +1,74 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: color-app-baseline
+policies:
+  - ../../../kubernetes/policies/baseline-policies.yaml
+resources:
+  - compliant.json
+  - latest-image.json
+  - missing-resources.json
+  - missing-probes.json
+  - root-container.json
+  - outside-namespace.json
+results:
+  - policy: disallow-latest-tag
+    rule: require-image-tag
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: disallow-latest-tag
+    rule: require-image-tag
+    kind: Pod
+    resources: [latest-image]
+    result: fail
+  - policy: disallow-latest-tag
+    rule: require-image-tag
+    kind: Pod
+    resources: [outside-namespace]
+    result: skip
+  - policy: require-resource-limits
+    rule: require-requests-and-limits
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: require-resource-limits
+    rule: require-requests-and-limits
+    kind: Pod
+    resources: [missing-resources]
+    result: fail
+  - policy: require-resource-limits
+    rule: require-requests-and-limits
+    kind: Pod
+    resources: [outside-namespace]
+    result: skip
+  - policy: require-probes
+    rule: require-readiness-liveness
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: require-probes
+    rule: require-readiness-liveness
+    kind: Pod
+    resources: [missing-probes]
+    result: fail
+  - policy: require-probes
+    rule: require-readiness-liveness
+    kind: Pod
+    resources: [outside-namespace]
+    result: skip
+  - policy: require-run-as-nonroot
+    rule: run-as-nonroot
+    kind: Pod
+    resources: [compliant]
+    result: pass
+  - policy: require-run-as-nonroot
+    rule: run-as-nonroot
+    kind: Pod
+    resources: [root-container]
+    result: fail
+  - policy: require-run-as-nonroot
+    rule: run-as-nonroot
+    kind: Pod
+    resources: [outside-namespace]
+    result: skip

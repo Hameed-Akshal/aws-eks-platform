@@ -73,6 +73,8 @@ Pull request -> plan / security checks -> review -> merge
 - Optional Loki, Tempo, OpenTelemetry, Velero, GuardDuty, Security Hub, and AWS Config
 - Blocking Trivy, tfsec, Checkov, dependency review, Gitleaks, Kyverno, and Terraform plan policies
 
+The [Kyverno lab](labs/kyverno/README.md) tests baseline policy decisions on disposable Kind without AWS.
+
 ## Install / Operate
 
 ### Local prerequisites
