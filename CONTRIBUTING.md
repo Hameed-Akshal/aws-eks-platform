@@ -20,7 +20,7 @@ branch ──► edit ──► PR ──► CI checks/build ──► review �
   protection (require PR + passing checks + review).
 - On PR:
   - `terraform/**` runs credential-free checks. AWS plans require separate setup.
-  - `apps/**` → `docker` builds + tests images (no push).
+  - `apps/**` triggers Docker builds, tests and image scans.
 - On merge to `main` with `AWS_DEPLOYMENT_ENABLED=true`:
   - Terraform changes trigger **dev** apply automatically. Stage and prod require separate promotions.
   - `docker` pushes + signs images (`:<git-sha>`).
@@ -36,7 +36,7 @@ Run the [Kind smoke test](labs/kind/README.md) when changing the application cha
 
 Start at the repository root. [Local checks without AWS](docs/aws-prerequisites.md#work-without-aws)
 are available before account setup. Complete the [AWS prerequisites](docs/aws-prerequisites.md)
-before running a live plan or merging deployment changes.
+before running a live plan or enabling AWS deployment.
 
 ```bash
 # format + validate every module
@@ -53,49 +53,108 @@ Keep the variable false for account-free development. When editing workflows,
 run `ruby .github/scripts/check_aws_gate.rb` to check the job conditions.
 Keep credential-free tests independent of the switch.
 
-**1. Initial provisioning / any `terraform/**` change**
-- PR → `ci-checks` runs static checks without AWS credentials; `infracost` may post a cost delta if configured.
-- Run AWS-backed plans only from a trusted ref and approved runner. The `terragrunt-plan` and
-  `terraform-policy` workflows are manual and accept `main` only; they are not PR previews.
-- Merge to main → `terragrunt-apply`: **dev only**. Stage and production use separate approved promotion PRs and manual dispatch.
+**Terraform changes.** Terraform paths trigger credential-free CI and may trigger an
+Infracost comment when configured. A qualifying push to `main` applies dev with AWS
+enabled. For a live plan or OPA assessment, dispatch the corresponding workflow from
+`main`.
 
-**2. App update (`apps/**`)**
-- PR → `docker` builds + tests + Trivy-scans images (no push).
-- Merge to main → `docker` pushes `:<git-sha>`, **signs** (Cosign) and **attests an SBOM**;
-  then `app-deploy` auto-deploys to **dev**. Stage/prod are promoted manually (below).
+**App and manifest changes.** Docker builds, tests and scans app changes on PRs. A
+qualifying push to `main` with AWS enabled publishes, signs and attests the images.
+The successful Docker release can trigger dev deployment. Helm and raw Kubernetes
+changes get validation. To roll out a chart-only change, dispatch Helm with an
+existing release SHA after merging.
 
-**3. Manifest/chart update (`helm/**` or `kubernetes/**`)**
-- PR → `ci-checks` runs `helm lint` + `kubeconform`.
-   - Merge to main → Helm deploys the app; raw manifests remain validation/reference files.
-
-**4. Manual execution (Actions tab → Run workflow, or `gh workflow run`)**
-```bash
-gh workflow run helm.yml -f environment=prod -f image_tag=<git-sha>   # promote to prod
-gh workflow run helm.yml -f environment=stage -f image_tag=<git-sha>
-gh workflow run terragrunt-destroy.yml -f environment=dev -f confirm=destroy
-gh workflow run drift.yml                                                     # on-demand drift
-```
-
-**5. Scheduled**
-- `drift.yml` runs `run-all plan -detailed-exitcode` nightly across all envs to surface drift.
+**Documentation-only changes.** A PR targeting `main` runs secret scanning and the
+offline deployment smoke check. The branch push also starts the push-enabled
+CI, policy syntax and secret scan workflows. Individual jobs have their own
+conditions. Check the PR's Checks tab and the push run in Actions for each result.
 
 ### CI workflow reference
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| `terragrunt-plan` | manual on `main` | plan all environments without applying |
-| `terragrunt-apply` | dev: push to main; stage/prod: manual | approved promotion PR required for protected targets |
-| `terragrunt-destroy` | manual on main | dev teardown only (typed confirm) |
-| `ci-checks` | PR | fmt, tflint, tfsec, Checkov, helm lint, kubeconform |
-| `infracost` | PR `terraform/**` | cost estimate (needs `INFRACOST_API_KEY`) |
-| `drift` | schedule / manual | nightly drift detection |
-| `docker` | PR/push `apps/**` | build, test, scan, push, sign, SBOM-attest |
-| `app-deploy` | after `docker` on main | auto-deploy to dev |
-| `helm` | manual | deploy app to a selected, approval-gated environment |
-| `policy-deploy` | manual, environment-gated | render and enforce the Kyverno Cosign image policy |
-| `runtime-verify` | manual, environment-gated | verify private EKS access and platform/application health |
-| `policy-syntax` | PR `policy/**` | validate Conftest Terraform plan policies |
-| `terraform-policy` | manual on `…1438 tokens truncated…count in manifests/values. Push the SHA tag first. |
+| [ci-checks](.github/workflows/ci-checks.yml) | Any push, PRs matching infrastructure, app, lab or workflow paths | Static checks and applicable credential-free tests |
+| [dependency-review](.github/workflows/dependency-review.yml) | PRs matching dependency or workflow files | Dependency review |
+| [docker](.github/workflows/docker.yml) | PRs and pushes to `main` matching app or Docker workflow paths | Build, test and scan. Publish, sign and attest on eligible AWS-enabled main runs |
+| [secret-scan](.github/workflows/secret-scan.yml) | Any push, any PR, weekly or manual | Scan for secrets with Gitleaks |
+| [policy-syntax](.github/workflows/policy-syntax.yml) | Any push, PRs matching policy paths or workflow file, or manual | Check Conftest policy syntax |
+| [pr-deployment-smoke](.github/workflows/pr-deployment-smoke.yml) | PRs targeting `main` or manual | Check the offline Helm image contract on PRs |
+| [infracost](.github/workflows/infracost.yml) | PRs matching Terraform paths | Estimate cost changes when configured |
+| [tool-updates](.github/workflows/tool-updates.yml) | Weekly, manual, or changes matching update inventory and configured paths | Report tool updates |
+| [terragrunt-plan](.github/workflows/terragrunt-plan.yml) | Manual from `main` | Plan all environments |
+| [terraform-policy](.github/workflows/terraform-policy.yml) | Manual from `main` | Evaluate plan policy for all environments |
+| [terragrunt-apply](.github/workflows/terragrunt-apply.yml) | Terraform push to `main` for dev, manual promotion for stage or prod | Apply infrastructure |
+| [terragrunt-destroy](.github/workflows/terragrunt-destroy.yml) | Manual from `main` for dev | Destroy dev after typed confirmation |
+| [drift](.github/workflows/drift.yml) | Daily at 07:00 UTC or manual | Detect drift across environments |
+| [app-deploy](.github/workflows/app-deploy.yml) | After a successful Docker release on `main` | Deploy to dev |
+| [helm](.github/workflows/helm.yml) | Manual from `main` | Deploy images to the selected environment |
+| [policy-deploy](.github/workflows/policy-deploy.yml) | Manual from `main` | Deploy baseline Kyverno policies and the Cosign image rule |
+| [runtime-verify](.github/workflows/runtime-verify.yml) | Manual from `main` | Verify cluster and app health |
+| [msk-verify](.github/workflows/msk-verify.yml) | Manual from `main` | Verify MSK runtime |
+| [backup-restore-verify](.github/workflows/backup-restore-verify.yml) | Manual from `main` for stage or prod | Verify backup and restore |
+| [security-services-verify](.github/workflows/security-services-verify.yml) | Manual from `main` for stage or prod | Verify AWS security services |
+
+## Manual AWS workflows
+
+Complete the [AWS prerequisites](docs/aws-prerequisites.md) and enable the
+[AWS workflow gate](docs/aws-prerequisites.md#enable-aws-workflows) before
+dispatching. Use an authenticated GitHub CLI at the repository root.
+
+```bash
+gh workflow run terragrunt-plan.yml --ref main
+gh workflow run terraform-policy.yml --ref main
+gh workflow run drift.yml --ref main
+```
+
+For dev, set `IMAGE_TAG` to the full 40-character SHA of an existing signed
+release. The same command can redeploy a previous signed dev release.
+
+```bash
+gh workflow run helm.yml --ref main -f environment=dev -f image_tag="${IMAGE_TAG:?Set IMAGE_TAG}"
+```
+
+For stage and prod, follow the [protected promotion procedure](.github/promotions/README.md).
+The promotion PR must update the correct marker and carry the repository
+owner's approval on its final revision. Dispatch from `main` while its head
+equals the promotion PR's merge SHA. For an app release or rollback, the
+marker must contain the exact SHA you pass as `image_tag`. The image SHA
+identifies a published release and can differ from the promotion merge SHA.
+Use a separate merged promotion PR for each environment and scope.
+
+```bash
+gh workflow run terragrunt-apply.yml --ref main -f environment=stage -f promotion_pr="${INFRA_PR:?Set INFRA_PR}"
+gh workflow run helm.yml --ref main -f environment=stage -f promotion_pr="${APP_PR:?Set APP_PR}" -f image_tag="${IMAGE_TAG:?Set IMAGE_TAG}"
+```
+
+Use `environment=prod` for a production promotion. The jobs use the GitHub
+Environment named `production` and honor its configured reviewers. Dev
+cluster-facing workflows use GitHub-hosted runners and a CIDR-restricted
+public endpoint. Stage and production use [private EKS runners](.github/private-runner-bootstrap.md).
+
+The verification workflows use the `environment` input. For
+`runtime-verify.yml`, both `verify_msk` and `verify_velero` default to `false`.
+Enable either check only if that add-on is deployed in the target environment.
+
+### Destroying dev
+
+Review the dev teardown and backups before dispatching. The workflow job
+requires `environment=dev` and `confirm=destroy`.
+
+```bash
+gh workflow run terragrunt-destroy.yml --ref main -f environment=dev -f confirm=destroy
+```
+
+Stage and production set `storage_force_destroy = false` for Velero, Loki
+and Tempo buckets. Follow the required retention and restore procedure
+before changing these settings.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| AWS job skipped | Check the workflow event, branch and `AWS_DEPLOYMENT_ENABLED` setting. |
+| Protected promotion failed | Check the marker, owner approval on the final revision and whether main still points to the promotion merge SHA. |
+| Image pull failed | Confirm the release tag exists in ECR and the workload uses the expected image reference and account. |
 | ServiceMonitor/PrometheusRule not scraped | kube-prometheus-stack not installed, or label/namespace mismatch (we set `ruleSelectorNilUsesHelmValues=false`). |
 | Grafana shows no logs | Check the selected time range and Loki data source. Verify the pod emitted a marker and a log forwarder sent it to Loki. See the [logging guide](docs/logging-backends.md). |
 | Grafana shows no traces | Check Tempo, the Grafana data source, application instrumentation and the collector trace pipeline. |
@@ -103,27 +162,16 @@ gh workflow run drift.yml                                                     # 
 | Alertmanager not notifying | `enable_alertmanager_routing=true` and the relevant `*_URL`/`*_KEY` env var exported at apply time. |
 | `terraform apply` rejects EKS version | The pinned `eks_version` isn't offered in the region; bump/lower it in `env.hcl`. |
 
-### Destroying
-
-```bash
-# manual only — via Actions (terragrunt-destroy.yml) or:
-cd terraform/live/<env> && terragrunt run-all destroy
-```
-
-Stage and production set `storage_force_destroy = false` for Velero, Loki, and Tempo buckets.
-Their data must be retained or explicitly handled before a destroy can complete. Confirm the
-required backup retention and perform a restore test before changing those settings.
-
 Grafana and Prometheus ingress is disabled by default. Use a private access path or port-forward
 for operations; do not enable monitoring ingress until authentication or approved source CIDRs
 are configured.
 
 ---
 
-## 9. Review checklist
+## Review checklist
 
 - [ ] `terraform fmt` clean, modules `validate`
-- [ ] `terragrunt run-all plan` reviewed for the target env(s)
+- [ ] AWS plan reviewed for infrastructure changes that will deploy to a live environment
 - [ ] No secrets / state / tfvars committed
 - [ ] New inputs added to all relevant `env.hcl` and documented
 - [ ] Image tags are immutable (`:<git-sha>`), never `:latest`
@@ -131,16 +179,14 @@ are configured.
 
 ---
 
-## 10. Recommended repo/org settings (configure in GitHub, not code)
+## Recommended GitHub settings
 
 - **Branch protection** on `main`: require PR, passing applicable `ci-checks`, ≥1
   review, and disallow direct pushes / force-pushes.
-- **Environments**: `dev` (auto), `stage` + `production` (required reviewers, optional wait
-  timer) — these gate `terragrunt-apply` and `app-deploy`.
-- **Private EKS runner**: provide a self-hosted runner labeled `eks-private` with VPC routing,
-  DNS resolution, AWS CLI, OpenTofu, Terragrunt, Helm, and kubectl. Cluster-facing workflows
-  no longer run on GitHub-hosted runners. Follow [`.github/private-runner-bootstrap.md`](.github/private-runner-bootstrap.md)
-  for the network, software, IAM, and preflight requirements.
+- **Environments**. Configure required reviewers for `stage` and `production`.
+  Set the rules for the automated `dev` environment separately.
+- **Private EKS runner**. Follow the [private runner bootstrap](.github/private-runner-bootstrap.md)
+  for network, software, IAM and preflight requirements.
 - **Runner mode**: dev cluster-facing workflows use `ubuntu-latest` against the dev
   CIDR-restricted public EKS endpoint. The example CIDR is `203.0.113.0/26` documentation space;
   replace it with a routable approved CIDR before use. Stage/prod always use `self-hosted`,
@@ -160,7 +206,7 @@ are configured.
 - **Terraform security**: tfsec and Checkov block CI findings. Use `.tfsec-exclusions.md` and
   `.checkov-exceptions.md` to document narrowly scoped, time-bounded exceptions; do not bypass
   checks broadly.
-- **Secret scanning**: `secret-scan.yml` runs Gitleaks on pull requests, pushes to `main`, and
+- **Secret scanning**: `secret-scan.yml` runs Gitleaks on pull requests, pushes, manual runs, and
   weekly history scans. `.env.example` contains synthetic values only; never allowlist real
   credentials, Terraform state, generated files, or local OpenCode state. Rotate any exposed
   credential before resolving the finding.
@@ -184,14 +230,6 @@ are configured.
   current; for stricter supply chain, pin actions to commit SHAs.
 - **Secrets**: scoped AWS roles, `AWS_REGION`, `AWS_ACCOUNT_ID` (required); `INFRACOST_API_KEY`
   (optional); app/runtime secrets via External Secrets, alert secrets via env vars.
-
-## 11. Further additions (not yet wired)
-
-- `terraform test` / Terratest for modules; `helm unittest` for the chart
-- Conftest/OPA policy gate on the plan JSON
-- Argo Rollouts canary gates for full progressive delivery
-- Slack/PagerDuty CI notifications on apply success/failure
-- `dorny/paths-filter` to plan only the changed environment
 
 ## k6 baseline checks
 

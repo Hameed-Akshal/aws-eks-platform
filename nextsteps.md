@@ -13,7 +13,7 @@ Open work comes first. A merged code change does not close a separate runtime-va
 
 | ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
 |---|---|---|---|---|---|---|
-| DOC-001 | `[NEXT]` | Medium | `ONBOARDING.md`, `CONTRIBUTING.md` | Keep first-day guidance in Onboarding; centralize operational procedures in Contributing. | Confirm current workflow inputs, triggers, and approval requirements. | Compare documented examples against workflow YAML; check Markdown links. |
+| DOC-001 | `[IN REVIEW]` | Medium | `ONBOARDING.md`, `CONTRIBUTING.md` | Keep first-day guidance in Onboarding; centralize operational procedures in Contributing. | Confirm current workflow inputs, triggers, and approval requirements. | Compare documented examples against workflow YAML; check Markdown links. |
 | DATA-004 | `[IN PROGRESS]` | High | [PR #6](https://github.com/Hameed-Akshal/aws-eks-platform/pull/6) | Review opt-in storage, MSK rotation and GuardDuty controls. | Confirm AWS owners and destinations before activation. | Inspect a non-production plan and verify actual delivery, enrollment and rotation separately. |
 | SEC-002 | `[BLOCKED]` | Critical | EKS endpoint, runner network | Dev uses a CIDR-restricted public endpoint; stage/prod remain private-only. | Dev runtime CIDR is documented as `203.0.113.0/26` but must be replaced with a routable approved CIDR; stage/prod require VPC runner with DNS and `eks-private` labels. | `aws eks describe-cluster`; `kubectl get nodes`. |
 | SEC-003 | `[BLOCKED]` | Critical | GitHub IAM/OIDC | Separate plan, apply, ECR, deploy, and destroy roles. | IAM roles and GitHub secrets provisioned; negative permission tests pass. | IAM simulation and workflow runs. |
