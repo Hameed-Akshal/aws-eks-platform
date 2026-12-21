@@ -23,6 +23,16 @@ the cluster and the temporary credentials on exit. After a forced
 interruption, remove a leftover cluster with
 `kind delete cluster --name color-app-keycloak`.
 
+## Kubernetes operator access
+
+The lab impersonates two ServiceAccounts in the monitoring namespace.
+Both can discover the Grafana Service and its pods. Only the operator
+can create `pods/portforward`. The script requires a Kubernetes RBAC
+denial for the observer's real port-forward request, then verifies the
+operator's forward listens only on `127.0.0.1:13000` and serves the
+Grafana requests used below. These identities exercise Kubernetes access
+separately from the Keycloak accounts used to sign in to Grafana.
+
 ## Expected results
 
 | Identity | Verified outcome |
