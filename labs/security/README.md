@@ -1,7 +1,7 @@
 # Local Kubernetes security checks
 
-These checks need no AWS credentials. CI runs them and includes the findings
-in the job logs and summary.
+These checks need no AWS credentials. CI runs Kubescape and kube-bench and
+includes their findings in the job logs and summary.
 
 | Tool | What it checks |
 |---|---|
@@ -47,6 +47,38 @@ The one Kind node runs both control-plane and worker components. It does
 not cover separate worker hosts, cloud IAM and networking, or managed EKS
 control-plane settings. Where the Kubernetes version selects CIS 2.0,
 the results refer to the generic Kubernetes profile for that version.
+
+## Scanner exception regression checks
+
+Use Python 3, Trivy 0.70.0, tfsec 1.28.14 and Checkov 3.4.15. Run from the
+checkout root. Populate Trivy's public database cache once, then run the
+tests with the pinned scanners on `PATH`. The fixture scan reuses that
+cache. It creates temporary inputs and requires neither Docker nor AWS.
+
+```sh
+export TRIVY_CACHE_DIR="${TRIVY_CACHE_DIR:-$HOME/.cache/trivy}"
+trivy image --cache-dir "$TRIVY_CACHE_DIR" --download-db-only
+python3 -B labs/security/test_scanner_gates.py -v
+python3 -B -m unittest discover -s .github/scripts -p test_checkov_gate.py -v
+```
+
+- Trivy scans an image archive containing package metadata. Fixable findings
+  block. A temporary exception hides only the requested finding, and an
+  expired exception exposes it again.
+- tfsec scans a temporary copy of the VPC module. Its
+  [Flow Logs exception](../../.tfsec-exclusions.md) applies to the named
+  resource, an unexcepted sibling still fails, and making the date expire
+  in the copy exposes the original finding. Revisit this regression when
+  the production exception is removed or replaced.
+- Checkov checks two Terraform fixture resources. The inline exception
+  skips only one resource and the other still fails. Both pass once the
+  fixture is corrected. The separate gate unit tests cover strict scans,
+  parsing failures and Helm chart coverage.
+
+The fixture exceptions are temporary test inputs. Review production
+exceptions through the [Trivy](../../.trivyignore),
+[tfsec](../../.tfsec-exclusions.md) and
+[Checkov](../../.checkov-exceptions.md) registers.
 
 [Feature specification](../../specs/005-kubernetes-security/spec.md) ·
 [Plan](../../specs/005-kubernetes-security/plan.md) ·
