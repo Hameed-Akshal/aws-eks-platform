@@ -11,6 +11,7 @@ on:
       - 'labs/gitops/**'
       - 'labs/rollouts/**'
       - 'labs/gateway/**'
+      - 'labs/otel/**'
       - 'labs/security/**'
       - 'argocd/local/**'
       - 'apps/**/Dockerfile'
@@ -216,6 +217,24 @@ jobs:
           export PATH="$RUNNER_TEMP/kind-bin:$PATH"
           GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
           bash labs/kyverno/verify.sh admission
+
+  otel-smoke:
+    name: Local OpenTelemetry collector smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.2
+      - name: Verify traces and metrics from each color
+        run: |
+          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          trap 'bash labs/otel/lab.sh down' EXIT
+          bash labs/otel/lab.sh up
 
   k6-baseline:
     name: k6 color baseline (loopback only)
