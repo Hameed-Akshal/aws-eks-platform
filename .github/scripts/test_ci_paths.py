@@ -24,7 +24,7 @@ class CiPathsTests(TestCase):
         )
 
     def test_specific_labs_run_independently(self):
-        for lab in ("gateway", "otel", "blackbox", "crossplane", "kyverno", "rollouts", "k6"):
+        for lab in ("gateway", "otel", "blackbox", "crossplane", "kyverno", "rollouts", "k6", "keycloak"):
             with self.subTest(lab=lab):
                 self.assertEqual(matching_routes({f"labs/{lab}/fixture.yaml"}), {lab})
 

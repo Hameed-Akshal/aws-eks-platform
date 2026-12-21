@@ -28,6 +28,7 @@ jobs:
       otel: ${{ steps.paths.outputs.otel }}
       blackbox: ${{ steps.paths.outputs.blackbox }}
       crossplane: ${{ steps.paths.outputs.crossplane }}
+      keycloak: ${{ steps.paths.outputs.keycloak }}
       k6: ${{ steps.paths.outputs.k6 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -301,6 +302,22 @@ jobs:
           GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
           trap 'bash labs/crossplane/lab.sh down' EXIT
           bash labs/crossplane/lab.sh up
+
+  keycloak-kind:
+    name: Local Grafana authorization with Keycloak
+    needs: changes
+    if: ${{ needs.changes.outputs.keycloak == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Grafana roles and denied access on Kind
+        run: |
+          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          bash labs/keycloak/lab.sh
 
   k6-baseline:
     name: k6 color baseline (loopback only)

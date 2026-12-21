@@ -20,6 +20,8 @@ the relevant checks have run on EKS.
 | 9 | [Backstage catalog and starter template](labs/backstage/README.md) | Find one component for all three colors, dry-run the template and check the generated service health. |
 | 10 | [Crossplane self-service ConfigMaps](labs/crossplane/README.md) | Verify that a namespaced request creates, updates and removes a ConfigMap on Kind. |
 
+For SEC-007, use the [Keycloak lab](labs/keycloak/README.md) to exercise Grafana role mapping and denied access on Kind.
+
 Adapt existing labs to local Kubernetes where useful. Use separate disposable
 clusters for Cilium and Chaos Mesh exercises. Track EKS-specific results
 under the existing lab tickets.

@@ -170,6 +170,13 @@ The Grafana admin password is injected from an env var (`GRAFANA_ADMIN_PASSWORD`
 chart-managed Secret — never committed. Optional OIDC/OAuth single sign-on
 (`generic_oauth`) is configured from env/IdP values. **Toggle:** `enable_grafana_sso`.
 
+### Keycloak
+
+The [local Kind lab](labs/keycloak/README.md) uses a disposable Keycloak realm
+to test Grafana sign-in, Viewer and Editor permissions, and denied sessions.
+The [monitoring access guide](docs/monitoring-access.md) covers the proposed
+private access design for shared environments.
+
 ### Grafana Loki
 Horizontally-scalable log aggregation, S3-backed (bucket + IAM + Pod Identity provisioned by
 Terraform). Queried from Grafana for log exploration. Its ruler can evaluate LogQL alert rules

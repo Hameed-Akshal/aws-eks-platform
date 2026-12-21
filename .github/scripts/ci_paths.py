@@ -31,6 +31,7 @@ ROUTES = {
     "otel": (*APP_RUNTIME, "labs/otel/"),
     "blackbox": (*APP_RUNTIME, "labs/blackbox/"),
     "crossplane": ("labs/crossplane/",),
+    "keycloak": ("labs/keycloak/",),
     "k6": ("labs/k6/", *(f"apps/{color}/index.html" for color in ("green", "red", "yellow"))),
 }
 
