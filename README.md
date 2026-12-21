@@ -39,6 +39,8 @@ The [Backstage lab](labs/backstage/README.md) registers one catalog component fo
 
 The [Crossplane lab](labs/crossplane/README.md) exposes a ConfigMap request API on Kind and verifies creation, update and deletion without AWS.
 
+The [Keycloak lab](labs/keycloak/README.md) exercises Grafana Viewer and Editor access, out-of-group denial and anonymous denial on Kind.
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

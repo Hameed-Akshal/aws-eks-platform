@@ -1,0 +1,192 @@
+"""Create disposable realm data and verify Grafana's real OAuth browser flow."""
+
+import argparse
+from html.parser import HTMLParser
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+import json
+from pathlib import Path
+import secrets
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+GRAFANA = "http://127.0.0.1:13000"
+KEYCLOAK = "http://127.0.0.1:18080"
+GROUPS = {"viewer": "grafana-viewers", "editor": "grafana-editors", "denied": "outside-monitoring"}
+CALLBACK = "/login/generic_oauth"
+
+
+def seed(directory):
+    passwords = {username: secrets.token_urlsafe(24) for username in GROUPS}
+    client = secrets.token_urlsafe(32)
+    realm = {
+        "realm": "monitoring",
+        "enabled": True,
+        "sslRequired": "none",
+        "groups": [{"name": group} for group in GROUPS.values()],
+        "users": [
+            {
+                "username": username,
+                "enabled": True,
+                "firstName": "Lab",
+                "lastName": username,
+                "email": f"{username}@monitoring.example.test",
+                "emailVerified": True,
+                "groups": [f"/{group}"],
+                "credentials": [{"type": "password", "value": passwords[username], "temporary": False}],
+            }
+            for username, group in GROUPS.items()
+        ],
+        "clients": [{
+            "clientId": "grafana",
+            "protocol": "openid-connect",
+            "enabled": True,
+            "publicClient": False,
+            "secret": client,
+            "standardFlowEnabled": True,
+            "directAccessGrantsEnabled": False,
+            "redirectUris": [GRAFANA + CALLBACK],
+            "attributes": {"pkce.code.challenge.method": "S256"},
+            "protocolMappers": [{
+                "name": "monitoring groups",
+                "protocol": "openid-connect",
+                "protocolMapper": "oidc-group-membership-mapper",
+                "config": {
+                    "claim.name": "groups",
+                    "full.path": "false",
+                    "id.token.claim": "true",
+                    "access.token.claim": "true",
+                    "userinfo.token.claim": "true",
+                },
+            }],
+        }],
+    }
+    (directory / "monitoring-realm.json").write_text(json.dumps(realm))
+    (directory / "passwords.json").write_text(json.dumps(passwords))
+    (directory / "client").write_text(client)
+    (directory / "admin").write_text(secrets.token_urlsafe(32))
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def origin(url):
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"
+
+
+class LabRedirects(HTTPRedirectHandler):
+    def __init__(self):
+        self.authorization_code = False
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        require(origin(newurl) in {GRAFANA, KEYCLOAK}, "Redirect left the local lab")
+        target = urlsplit(newurl)
+        if origin(newurl) == GRAFANA and target.path == CALLBACK:
+            self.authorization_code = bool(parse_qs(target.query).get("code"))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class LoginForm(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.action = None
+        self.fields = {}
+        self.in_login = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form" and attrs.get("id") == "kc-form-login":
+            self.action = attrs.get("action")
+            self.in_login = True
+        if self.in_login and tag == "input" and attrs.get("type") == "hidden" and attrs.get("name"):
+            self.fields[attrs["name"]] = attrs.get("value", "")
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.in_login = False
+
+
+def browser():
+    redirects = LabRedirects()
+    # Keycloak treats loopback as a secure browser context. This client allows
+    # Secure cookies over HTTP only because all of its destinations are loopback.
+    cookies = CookieJar(DefaultCookiePolicy(secure_protocols=("https", "http")))
+    return build_opener(ProxyHandler({}), HTTPCookieProcessor(cookies), redirects), redirects
+
+
+def request(session, url, data=None, headers=None):
+    try:
+        response = session.open(Request(url, data=data, headers=headers or {}), timeout=20)
+    except HTTPError as exc:
+        response = exc
+    with response:
+        return response.code, response.geturl(), response.read()
+
+
+def sign_in(username, password):
+    session, redirects = browser()
+    status, url, body = request(session, GRAFANA + CALLBACK)
+    require(status == 200 and origin(url) == KEYCLOAK, "Expected a Keycloak login page")
+    form = LoginForm()
+    form.feed(body.decode())
+    require(form.action, "Keycloak login form missing")
+    action = urljoin(url, form.action)
+    require(
+        origin(action) == KEYCLOAK and urlsplit(action).path.startswith("/realms/monitoring/login-actions/"),
+        "Unexpected Keycloak credential form destination",
+    )
+    data = {**form.fields, "username": username, "password": password}
+    status, result_url, _ = request(
+        session, action, urlencode(data).encode(), {"Origin": KEYCLOAK, "Referer": url},
+    )
+    require(redirects.authorization_code,
+            f"Keycloak did not authenticate the {username} fixture (HTTP {status} at {urlsplit(result_url).path})")
+    return session
+
+
+def verify(directory):
+    passwords = json.loads((directory / "passwords.json").read_text())
+    anonymous, _ = browser()
+    require(request(anonymous, GRAFANA + "/api/user")[0] == 401, "Anonymous user API access was allowed")
+    require(request(anonymous, GRAFANA + "/api/dashboards/uid/monitoring-lab")[0] == 401,
+            "Anonymous dashboard API access was allowed")
+    print("Anonymous requests are denied by Grafana")
+
+    denied = sign_in("denied", passwords["denied"])
+    require(request(denied, GRAFANA + "/api/user")[0] == 401, "Out-of-group user received a Grafana session")
+    print("Keycloak authenticates the out-of-group user and Grafana rejects the session")
+
+    def role_org(session, role):
+        status, _, body = request(session, GRAFANA + "/api/user/orgs")
+        orgs = json.loads(body) if status == 200 else []
+        require(len(orgs) == 1 and orgs[0]["role"] == role,
+                f"Grafana did not assign the expected {role} role")
+        return orgs[0]["orgId"]
+
+    headers = {"Content-Type": "application/json", "Origin": GRAFANA}
+    editor = sign_in("editor", passwords["editor"])
+    editor_org = role_org(editor, "Editor")
+    dashboard = {"dashboard": {"uid": "monitoring-lab", "title": "Monitoring lab", "panels": []}}
+    write_url = GRAFANA + "/api/dashboards/db"
+    status, _, body = request(editor, write_url, json.dumps(dashboard).encode(), headers)
+    require(status == 200 and json.loads(body).get("uid") == "monitoring-lab",
+            f"Editor could not save the dashboard (HTTP {status})")
+    print("Editor has the Editor role and can save a dashboard")
+
+    viewer = sign_in("viewer", passwords["viewer"])
+    require(role_org(viewer, "Viewer") == editor_org, "Viewer did not join the same Grafana organization")
+    dashboard["dashboard"].update(uid="viewer-write", title="Viewer write attempt")
+    status, _, _ = request(viewer, write_url, json.dumps(dashboard).encode(), headers)
+    require(status == 403, f"Expected Viewer dashboard creation to be denied (HTTP {status})")
+    print("Viewer has the Viewer role and cannot create a dashboard")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["seed", "verify"])
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    {"seed": seed, "verify": verify}[args.command](args.directory)

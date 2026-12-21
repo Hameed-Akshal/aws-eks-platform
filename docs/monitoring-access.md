@@ -47,6 +47,11 @@ private route and keep its administrative and lifecycle endpoints disabled.
 
 ## Acceptance checks
 
+The [Keycloak lab](../labs/keycloak/README.md) exercises the Grafana sign-in
+and role cases on disposable Kind, including dashboard creation by an Editor
+and write denial for a Viewer. Dashboard read access in shared folders is a
+separate check in the approved target.
+
 | Check | Prepare or exercise without AWS | Verify in the approved target |
 |---|---|---|
 | Private defaults | Inspect the environment toggles and rendered values. Confirm there are no monitoring ingresses or externally exposed monitoring Services in the candidate manifests. | Check live Ingress and Service objects, private DNS and load balancer visibility. An unapproved network cannot connect to either endpoint. |
