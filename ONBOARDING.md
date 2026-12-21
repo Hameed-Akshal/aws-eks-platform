@@ -176,9 +176,10 @@ After editing, inspect the diff, commit and push the branch, then open the PR
 with `gh pr create --base main --head updates/docs`.
 
 Use `gh pr checks` or the PR Checks tab to see which workflows ran. Review
-the push run separately under Actions. CI runs on pushes and on PRs that
-match its path filters. A Markdown-only PR targeting `main` normally shows
-Secret Scan and PR Deployment Smoke on the PR event.
+any push runs separately under Actions. The CI workflow selects checks by
+changed paths on PRs and pushes to `main`. A Markdown-only PR targeting
+`main` runs the CI selector, Secret Scan and PR Deployment Smoke. The CI
+selector skips the validation jobs for Markdown-only changes.
 
 ## 10. Sequence diagrams per scenario
 
