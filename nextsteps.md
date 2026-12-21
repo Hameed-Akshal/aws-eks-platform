@@ -39,13 +39,45 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | SEC-007 | `[BLOCKED]` | High | Grafana/Prometheus ingress | Keep monitoring private until SSO or approved source restrictions exist. | Approved IdP or network access design. | HTTP/authentication tests. |
 | SEC-008 | `[BLOCKED]` | High | EKS access entries | Remove implicit creator admin and verify explicit runtime admin ARNs. | `EKS_ADMIN_ACCESS_ARNS_<ENV>`, private runner, admin identity. | EKS access inspection and auth tests. |
 | COST-001 | `[BLOCKED]` | Medium | Dev environment | Reduce dev add-ons and resource footprint. | Private runner and dev plan/apply access. | Plan, pod usage, apply-duration comparison. |
-| SEC-010 | `[IN REVIEW]` | Medium | Trivy/tfsec/Checkov/Kyverno | Verify image and IaC scanner blocking and exception scope without AWS. | The Flow Logs tfsec exception is owned by platform-team and tracked in PR #6. Trivy and Checkov have no active exceptions. [CODEOWNERS](.github/CODEOWNERS) names the reviewer. The main ruleset does not require code-owner approval, and PR #6 has no recorded approving review. | Three [scanner fixture tests](labs/security/README.md#scanner-exception-regression-checks) passed with Trivy 0.70.0, tfsec 1.28.14 and Checkov 3.4.15. The Checkov gate tests and step 6 Kyverno evidence cover the other documented checks. |
+| SEC-010 | `[IN REVIEW]` | Medium | Trivy/tfsec/Checkov/Kyverno | Verify image and IaC scanner blocking and exception scope without AWS. | The [Flow Logs exception review](#sec-010-vpc-flow-logs-exception-review) recommends retaining the current scope through its existing expiry. Trivy and Checkov have no active exceptions. [CODEOWNERS](.github/CODEOWNERS) names the reviewer. The main ruleset does not require code-owner approval, and PR #6 has no recorded approving review. | Three [scanner fixture tests](labs/security/README.md#scanner-exception-regression-checks) passed with Trivy 0.70.0, tfsec 1.28.14 and Checkov 3.4.15. The Checkov gate tests and step 6 Kyverno evidence cover the other documented checks. |
 | OPS-001 | `[BLOCKED]` | Critical | `runner/linux/`, `.github/private-runner-bootstrap.md`, `runner/linux/ec2-setup.md`, `EKS_PUBLIC_ACCESS_CIDRS_DEV`, WarpBuild | Dev uses public GitHub runners; stage/prod may use EC2 or WarpBuild private Linux runners. | Runtime dev CIDR allowlist; private runner VPC routing, private DNS, tools, scoped IAM, restricted runner group, and labels. | EC2/WarpBuild preflight, dev public tests, and private stage/prod checks. |
 | OPS-002 | `[BLOCKED]` | High | Runtime workflows | Verify EKS, Helm, Kyverno, MSK, Velero, and security services without applying infrastructure. | Private runner, AWS roles, environments, enabled services. | `runtime-verify.yml`, `backup-restore-verify.yml`, `msk-verify.yml`, `security-services-verify.yml`. |
 | OPS-003 | `[BLOCKED]` | High | `12-security-services` | Roll out Config, conformance pack, GuardDuty, and Security Hub stage-first. | Account ownership confirmed; Config bucket/role available. | `security-services-verify.yml`. |
 | DATA-001 | `[BLOCKED]` | High | `11-msk` | Enable and test private MSK TLS/SCRAM connectivity. | `enable_msk`, credentials, sizing, topic/group requirements, private runner. | `msk-verify.yml`. |
 | DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Activate and test MSK-compatible credential rotation. | Approved rotation Lambda and client refresh plan. | Rotation and client reconnect test. |
 | DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Activate and verify replication and event notifications. | Approved DR region, replication IAM, and event consumer. | Replication and notification tests. |
+
+## SEC-010 VPC Flow Logs exception review
+
+**Recommendation.** Retain the existing resource-level
+`aws-iam-no-policy-wildcards` exception for `aws_iam_role_policy.flow_logs[0]`
+through its current expiry on **2027-02-01**. Platform-team owns the
+[exception register entry](.tfsec-exclusions.md#vpc-flow-logs-delivery).
+The review recommends no change to the policy or expiry.
+
+| Permission | Review finding |
+|---|---|
+| `logs:CreateLogStream`, `logs:PutLogEvents` | CloudWatch authorizes these actions at stream scope. Flow Logs uses dynamically named streams, so the policy matches streams within the one configured log group. |
+| `logs:DescribeLogStreams` | CloudWatch authorizes this action at log-group scope. The trailing `:*` is part of the IAM form of that named group's ARN. |
+| `logs:DescribeLogGroups` | CloudWatch provides no resource-level scope for this action. The wildcard permits listing log-group metadata in the configured region and is the broadest remaining permission. |
+
+Only the VPC Flow Logs service can assume the role, and the trust
+policy restricts the source account and regional Flow Logs ARN. Terraform
+creates the destination log group first. AWS's example delivery policy
+also includes `logs:CreateLogGroup`, which this role omits. Verify in dev
+that delivery to the pre-created group works for a new network interface
+before reassessing the exception by January 31, 2027.
+[AWS delivery role guidance](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-iam-role.html) ·
+[CloudWatch Logs action scopes](https://docs.aws.amazon.com/service-authorization/latest/reference/list_logs.html) ·
+[Log group ARN formats](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_LogGroup.html)
+
+**Evidence without AWS.** tfsec 1.28.14 reproduced three findings on the
+expected resource with ignores disabled. The [scope and expiry regression](labs/security/README.md#scanner-exception-regression-checks)
+confirmed the exception leaves an unexcepted sibling blocking and expiry
+restores the original findings. Both [Terraform mock plan tests](terraform/modules/01-vpc/tests/flow_logs_iam.tftest.hcl)
+passed. These checks verify the configured policy and scanner behavior.
+Keep SEC-010 in review pending the designated reviewer's decision. Track
+live delivery separately until dev AWS access is available.
 
 ## Planned experiments
 
