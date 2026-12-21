@@ -4,8 +4,25 @@ Single source of truth for repository implementation, runtime validation, blocke
 
 ## Implementation without AWS
 
-Follow the [ten-step implementation order](ROADMAP.md#implementation-order-without-an-aws-account),
-starting with the [Kind lab](labs/kind/README.md). Its smoke test verifies all three color paths. Step 2 uses the [local GitOps lab](labs/gitops/README.md) to verify the same paths through one Argo CD Application. Step 3 uses the [Rollouts lab](labs/rollouts/README.md) and its [Spec Kit acceptance criteria](specs/003-argo-rollouts/spec.md) to verify promotion and abort. Step 4 uses the [Gateway API lab](labs/gateway/README.md) to verify routing through one HTTP listener. Step 5 adds [manifest and Kind CIS checks](labs/security/README.md). Use the local acceptance checks to record progress.
+Follow the [ten-step implementation order](ROADMAP.md#implementation-order-without-an-aws-account)
+and use the linked lab guides to reproduce the checks. The Kind results below
+come from [the post-merge CI run for PR #37](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246)
+at `8d12a66`. The [PR #38 merge](https://github.com/Hameed-Akshal/aws-eks-platform/pull/38/files)
+changed only documentation. Backstage was also verified on a workstation at
+`3dd49d3`. All ten checks ran without an AWS account.
+
+| Step | Lab | Acceptance evidence |
+|---|---|---|
+| 1 | [Kind](labs/kind/README.md) | HTTP 200 and expected page content for green, red and yellow after a local Helm install. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124452) |
+| 2 | [Argo CD GitOps](labs/gitops/README.md) | The App of Apps and the single generated color-app Application synced to the expected commit and became healthy. All three pages passed HTTP checks. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124452) |
+| 3 | [Argo Rollouts](labs/rollouts/README.md) | Promoted the first green canary and aborted a second. The stable Service still returned the promoted version. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124452) |
+| 4 | [Gateway API](labs/gateway/README.md) | One HTTP listener routed all three colors with the expected response bodies. Unmatched requests returned 404. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124215) |
+| 5 | [Kubescape and kube-bench](labs/security/README.md) | Kubescape scanned four rendered Helm profiles and kube-bench produced a CIS report for a disposable Kind node. These jobs validate scan execution and report generation. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124713) |
+| 6 | [Kyverno](labs/kyverno/README.md) | Offline fixtures passed. Kind admission accepted compliant and out-of-scope requests and denied four invalid requests by the expected rules. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124508) |
+| 7 | [OpenTelemetry](labs/otel/README.md) | The local collector received server spans, request counts and duration histograms for each color. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124590) |
+| 8 | [Blackbox Exporter and Sloth](labs/blackbox/README.md) | All probes started healthy with full budgets. A green-only outage exhausted its budget while red and yellow stayed healthy. Green recovered and the budget window retained the recent failures. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124726) |
+| 9 | [Backstage](labs/backstage/README.md) | Local `node verify.mjs` found one catalog Component with all three color tags. A Scaffolder dry run rendered the starter and its generated service returned HTTP 200 with the expected `/healthz` response. [Original PR verification](https://github.com/Hameed-Akshal/aws-eks-platform/pull/36) |
+| 10 | [Crossplane](labs/crossplane/README.md) | Created a ConfigMap through the self-service API, updated its data, and verified that deleting the request removed the ConfigMap. [CI job](https://github.com/Hameed-Akshal/aws-eks-platform/actions/runs/50757065246/job/156627124491) |
 
 ## Active and blocked
 
@@ -13,7 +30,6 @@ Open work comes first. A merged code change does not close a separate runtime-va
 
 | ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
 |---|---|---|---|---|---|---|
-| DOC-001 | `[IN REVIEW]` | Medium | `ONBOARDING.md`, `CONTRIBUTING.md` | Keep first-day guidance in Onboarding; centralize operational procedures in Contributing. | Confirm current workflow inputs, triggers, and approval requirements. | Compare documented examples against workflow YAML; check Markdown links. |
 | DATA-004 | `[IN PROGRESS]` | High | [PR #6](https://github.com/Hameed-Akshal/aws-eks-platform/pull/6) | Review opt-in storage, MSK rotation and GuardDuty controls. | Confirm AWS owners and destinations before activation. | Inspect a non-production plan and verify actual delivery, enrollment and rotation separately. |
 | SEC-002 | `[BLOCKED]` | Critical | EKS endpoint, runner network | Dev uses a CIDR-restricted public endpoint; stage/prod remain private-only. | Dev runtime CIDR is documented as `203.0.113.0/26` but must be replaced with a routable approved CIDR; stage/prod require VPC runner with DNS and `eks-private` labels. | `aws eks describe-cluster`; `kubectl get nodes`. |
 | SEC-003 | `[BLOCKED]` | Critical | GitHub IAM/OIDC | Separate plan, apply, ECR, deploy, and destroy roles. | IAM roles and GitHub secrets provisioned; negative permission tests pass. | IAM simulation and workflow runs. |
@@ -30,26 +46,6 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | DATA-001 | `[BLOCKED]` | High | `11-msk` | Enable and test private MSK TLS/SCRAM connectivity. | `enable_msk`, credentials, sizing, topic/group requirements, private runner. | `msk-verify.yml`. |
 | DATA-002 | `[DEFERRED]` | High | MSK SCRAM secret | Activate and test MSK-compatible credential rotation. | Approved rotation Lambda and client refresh plan. | Rotation and client reconnect test. |
 | DATA-003 | `[DEFERRED]` | High | Loki/Tempo/access-log/Config S3 | Activate and verify replication and event notifications. | Approved DR region, replication IAM, and event consumer. | Replication and notification tests. |
-
-## Local policy verification
-
-Roadmap step 6 checks expected Kyverno admissions and denials with [CLI fixtures and server dry runs](labs/kyverno/README.md).
-
-## Local telemetry verification
-
-Roadmap step 7 verifies all three colors’ server spans and HTTP metrics in the [Kind collector lab](labs/otel/README.md).
-
-## Local synthetic availability
-
-Roadmap step 8 exercises probe results and Sloth error budgets in the [Blackbox lab](labs/blackbox/README.md).
-
-## Local developer portal verification
-
-Roadmap step 9 checks the single color app component and runs the generated starter service from the [Backstage lab](labs/backstage/README.md).
-
-## Local self-service verification
-
-Roadmap step 10 verifies a requester can create, update and delete a ConfigMap through the [Crossplane API lab](labs/crossplane/README.md).
 
 ## Planned experiments
 
@@ -119,6 +115,7 @@ Completed repository or configuration work, with verification and any remaining 
 
 | ID | Status | Priority | Scope | Description | Dependencies / Acceptance | Verification |
 |---|---|---|---|---|---|---|
+| DOC-001 | `[DONE]` | Medium | [Onboarding](ONBOARDING.md), [Contributing](CONTRIBUTING.md) | Keep first-day guidance in Onboarding and centralize operational procedures in Contributing. | Documented workflow triggers, dispatch inputs, AWS opt-in and promotion approvals. | Verified local links and anchors, all 20 workflow references and seven dispatch examples. [PR #38](https://github.com/Hameed-Akshal/aws-eks-platform/pull/38) merged. |
 | SEC-001 | `[DONE]` | Critical | `.opencode/server.lock.json`, `.gitignore` | Remove local OpenCode credential material. | Lock file removed; future lock state ignored. | `git ls-files`; `git check-ignore`. |
 | SEC-009 | `[DONE]` | High | Kubernetes RBAC | Removed unused manual RBAC templates; access is managed through EKS access entries. | No manual RBAC template ownership remains. | EKS access-entry review. |
 | SUPPLY-001 | `[DONE]` | High | GitHub Actions/Helm | SHA-pin actions; verify Cosign/SBOM; deploy ECR digests. | Workflow and chart changes implemented. | SHA scan and manual Helm workflow. |
