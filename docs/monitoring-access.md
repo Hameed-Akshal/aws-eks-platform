@@ -48,9 +48,9 @@ private route and keep its administrative and lifecycle endpoints disabled.
 ## Acceptance checks
 
 The [Keycloak lab](../labs/keycloak/README.md) exercises the Grafana sign-in
-and role cases on disposable Kind, including dashboard creation by an Editor
-and write denial for a Viewer. Dashboard read access in shared folders is a
-separate check in the approved target.
+and role cases on disposable Kind. The Viewer can read the shared lab
+dashboard and cannot edit it. The Editor can create and edit dashboards.
+Repeat the checks with the approved IdP and real dashboard folders.
 
 | Check | Prepare or exercise without AWS | Verify in the approved target |
 |---|---|---|
