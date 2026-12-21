@@ -31,6 +31,10 @@ each color and checks that the pages still match their originals.
 
 The [Blackbox and Sloth lab](labs/blackbox/README.md) probes all three colors and verifies per-color error budgets through a fault and recovery on Kind.
 
+## Local developer portal
+
+The [Backstage lab](labs/backstage/README.md) registers one catalog component for all three colors and tests a starter HTTP service template without AWS.
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

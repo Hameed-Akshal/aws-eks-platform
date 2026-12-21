@@ -43,6 +43,10 @@ Roadmap step 7 verifies all three colors’ server spans and HTTP metrics in the
 
 Roadmap step 8 exercises probe results and Sloth error budgets in the [Blackbox lab](labs/blackbox/README.md).
 
+## Local developer portal verification
+
+Roadmap step 9 checks the single color app component and runs the generated starter service from the [Backstage lab](labs/backstage/README.md).
+
 ## Planned experiments
 
 Follow the [roadmap](ROADMAP.md#cloud-native-learning-path) in order. Each ticket
