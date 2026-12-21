@@ -1,7 +1,7 @@
 # Onboarding — start here
 
-Welcome! This guide gets a new engineer from "I just cloned the repo" to confidently
-making changes. Read this first, then dip into the others as needed.
+Start here to run the color app locally, open a first PR, and understand how
+this repo deploys to AWS after an operator enables cloud workflows.
 
 | Doc | Read it for |
 |---|---|
@@ -15,12 +15,12 @@ making changes. Read this first, then dip into the others as needed.
 
 ## Choose your starting point
 
-Use the [Kind lab](labs/kind/README.md) for a first local Kubernetes deployment. Continue with the [local Argo CD lab](labs/gitops/README.md) to sync all three colors from Git. The [Rollouts lab](labs/rollouts/README.md) then uses the same Application to rehearse promotion and abort. Use the [Gateway API lab](labs/gateway/README.md) to route all three colors through one local listener.
+Start with the [Kind lab](labs/kind/README.md) to deploy the three colors on
+your workstation. The [AWS-free roadmap](ROADMAP.md#implementation-order-without-an-aws-account)
+links to the local GitOps, security, observability and platform labs.
 
-- **Without an AWS account**, run the [local checks](docs/aws-prerequisites.md#work-without-aws)
-  and explore the sample data. Stop before the live provisioning exercise.
-- **With an authorized AWS account**, verify the [deployment prerequisites](docs/aws-prerequisites.md)
-  before running a plan or merging an infrastructure change.
+For live EKS work, complete the [AWS deployment prerequisites](docs/aws-prerequisites.md)
+and use the [manual AWS workflow runbook](CONTRIBUTING.md#manual-aws-workflows).
 
 ## Preview a recovery drill
 
@@ -28,16 +28,6 @@ Run `python3 -B labs/chaos/drill.py` locally. Find the namespace, two
 labels, replica count mode and duration in the preview. Follow the
 [Chaos Mesh lab](terraform/modules/18-chaos-mesh/README.md) for offline tests
 and the separate live procedure. No AWS account is needed for this step.
-
-Review the [local security runbook](labs/security/README.md) for manifest and Kind CIS checks without AWS.
-
-Use the [OpenTelemetry lab](labs/otel/README.md) to follow a color request into the local collector as a trace and metrics.
-
-Use the [Blackbox and Sloth lab](labs/blackbox/README.md) to see how a failed local probe spends one color’s budget.
-
-Use the [local Backstage portal](labs/backstage/README.md) to find the color app and try its starter service template.
-
-Use the [Crossplane lab](labs/crossplane/README.md) to request and reconcile a ConfigMap on a disposable Kind cluster.
 
 ## Finding the right monitoring tool
 
@@ -63,16 +53,18 @@ demo "color app". Two halves:
    deployed through Helm. Raw manifests are validated as reference examples but are not
    applied by CI.
 
-**Nothing is changed by hand.** You edit files, open a **Pull Request**, and **GitHub Actions**
-plans/builds. When the PR is merged, Actions applies the change. Humans approve the risky
-steps (stage/prod). This is "GitOps": Git is the source of truth.
+Propose repository changes through a PR. GitHub Actions checks the change,
+and reviewers decide when it is ready to merge. AWS workflows require
+`AWS_DEPLOYMENT_ENABLED=true`. With the gate off, local and credential-free
+checks stay available.
 
 ```mermaid
 flowchart LR
-  you([You]) -->|edit + PR| git[GitHub]
-  git -->|plan / build / checks| review{Review & approve}
-  review -->|merge| apply[GitHub Actions applies]
-  apply --> aws[(AWS / EKS)]
+  edit[Edit and open a PR] --> checks[CI and review]
+  checks --> merge[Merge to main]
+  merge --> mainci[Main branch checks]
+  merge --> gate{AWS enabled and trigger matched}
+  gate --> dev[Dev apply or image deployment]
 ```
 
 ---
@@ -97,105 +89,53 @@ vpc → eks → node-group → addons → platform → autoscaler
 eks → eks-access,  ecr (standalone)
 ```
 
-So "deploy dev" = `cd terraform/live/dev && terragrunt run-all apply`, and Terragrunt figures
-out the order.
+Terragrunt applies the dev units in dependency order. The [AWS runbook](CONTRIBUTING.md#manual-aws-workflows) explains when to plan and deploy.
 
 > Values flow in one direction: **`env.hcl` → `_envcommon/<component>.hcl` → module**.
 
 ---
 
-## 3. A change's journey (read this twice)
+## 3. A change's journey
 
-Cloud steps below require [AWS workflow opt-in](docs/aws-prerequisites.md#enable-aws-workflows).
-Leave `AWS_DEPLOYMENT_ENABLED=false` to run the account-free checks only.
+| Change | Checks before merge | Eligible deployment after merge |
+|---|---|---|
+| Terraform under `terraform/**` | Format, lint and security checks. Infracost can post an estimate when configured. | Dev apply after a push to `main` with AWS enabled. |
+| App code or a Dockerfile under `apps/**` | Docker builds, tests and image scans. | Publish, sign and attest the three images. A successful release workflow can trigger dev deploy when AWS is enabled. |
+| Helm or Kubernetes manifests | Helm rendering, manifest validation and applicable Kind checks. | Dispatch the relevant deploy workflow when needed. |
+| Markdown only | Secret scan and offline PR deployment smoke on PRs to `main`. Push checks may also run. | No deployment trigger for documentation paths. |
 
-### Infrastructure change (e.g. bump node size, enable an add-on)
-1. Branch, edit `terraform/live/<env>/env.hcl` (or a module), push, open a **PR**.
-2. CI runs automatically:
-   - `ci-checks` → format/lint/security scans. `infracost` → cost delta.
-3. An authorized maintainer reviews a plan from a trusted checkout and approved runner when needed, then approves the PR. The cloud-backed workflow is manual on `main`, not a public PR check.
-4. `terragrunt-apply` applies **dev automatically**. Stage/prod require an approved promotion PR, a manual dispatch, and their configured GitHub Environment approval.
-
-### Application change (e.g. edit the app, ship a new version)
-1. Edit `apps/green/` (etc.), push, open a **PR**.
-2. `docker` **builds, tests, and scans** the image (no push yet).
-3. Merge to main → `docker` **pushes** the image to ECR tagged with the git commit SHA,
-   **signs** it (Cosign), and attaches an **SBOM**.
-4. `app-deploy` then **auto-deploys to dev**. To promote to stage/prod, run the deploy
-   workflow **manually** with that image tag (see recipes).
-
-> Why two steps for apps? Building an image and deciding *where* to run it are separate
-> concerns. After AWS opt-in, dev is automatic and stage/prod require approval.
-
-The full CI/CD picture (triggers, jobs, approvals) is the **sequence diagram in
-[README §1](README.md)** and the **table in [CONTRIBUTING §CI scenarios](CONTRIBUTING.md)**.
-
----
+An AWS-backed plan is a trusted manual run on `main`. Stage and production
+deployments require separate promotions. See the [workflow reference](CONTRIBUTING.md#ci-workflow-reference)
+for triggers and the [AWS runbook](CONTRIBUTING.md#manual-aws-workflows) for commands.
 
 ## 4. Your first day
 
-1. **Get tooling** (versions in [README §4](README.md)): `opentofu`, `terragrunt`, `awscli`,
-   `kubectl`, `helm`, `docker`.
-2. **Get read access** to AWS (an IAM user/role) and run:
-   ```bash
-   aws eks update-kubeconfig --name dev-demo --region <region>
-   kubectl get nodes
-   kubectl get pods -A
-   ```
-3. **Explore safely** — a plan never changes anything:
-   ```bash
-   cd terraform/live/dev
-   terragrunt run-all plan        # see what exists / would change
-   ```
-4. **Read** `README.md` (architecture) and skim `tools.md`.
-
----
+1. Clone the repository and read the [architecture overview](ARCHITECTURE.md).
+2. Install Docker, Kind, Helm and kubectl for the [local Kubernetes lab](labs/kind/README.md).
+3. Run the Kind lab and verify that green, red and yellow serve their expected pages.
+4. Start with the [account-free checks](docs/aws-prerequisites.md#work-without-aws).
+   Leave `AWS_DEPLOYMENT_ENABLED` false until you have authorized AWS access.
 
 ## 5. "I want to…" recipes
 
-**…change the app's content / version**
-Edit `apps/<color>/index.html` (or Dockerfile) → PR → merge. Image builds + auto-deploys to
-dev. Promote:
-```bash
-gh workflow run helm.yml -f cluster_name=prod-demo -f image_tag=<git-sha>
-```
-
-**…change an infra value (size, CIDR, version)**
-Edit `terraform/live/<env>/env.hcl` → PR (review the plan) → merge → approve the env apply.
-
-**…enable an add-on (Loki, cert-manager, …)**
-Flip its `enable_*` toggle in `env.hcl` → PR → merge → approve. Then it's applied by the
-relevant unit (`addons` / `platform` / `observability`). See the toggle list in
-[README §8](README.md).
-
-**…add a brand-new tool or environment**
-Follow [CONTRIBUTING §3/§4](CONTRIBUTING.md) (new module / new environment).
-
-**…roll back the app**
-Re-run the deploy workflow with a previous image tag:
-```bash
-gh workflow run helm.yml -f cluster_name=prod-demo -f image_tag=<older-sha>
-```
-
-**…tear down an environment** (manual, deliberate)
-```bash
-gh workflow run terragrunt-destroy.yml -f environment=dev -f confirm=destroy
-```
-
-**…debug a failed pipeline or pod**
-See the troubleshooting table in [CONTRIBUTING §8](CONTRIBUTING.md).
-
----
+- **Change a color page.** Edit `apps/<color>/index.html`, run the [Kind smoke test](labs/kind/README.md) and open a PR.
+- **Change infrastructure or enable an add-on.** Update the matching environment inputs or module. Review [CI scenarios](CONTRIBUTING.md#ci-scenarios-what-runs-when) and the [tool catalog](tools.md).
+- **Add a module or environment.** Follow the module and environment conventions in [AGENTS.md](AGENTS.md) and the [branch guide](docs/maintenance-branches.md).
+- **Deploy, promote, roll back or destroy.** Use the [manual AWS workflow runbook](CONTRIBUTING.md#manual-aws-workflows).
+- **Investigate a failed pipeline or pod.** Start with the [troubleshooting table](CONTRIBUTING.md#troubleshooting).
 
 ## 6. Environments & promotion
 
-| Env | Purpose | Apply on merge | Typical config |
+| Env | Purpose | Infrastructure release | Typical config |
 |---|---|---|---|
 | **dev** | fast iteration | automatic when enabled | spot nodes, 1 NAT, minimal platform add-ons |
-| **stage** | prod-like validation | needs approval | on-demand, HA NAT, some add-ons on |
-| **prod** | production | needs approval | HA, all add-ons on, real domains/certs |
+| **stage** | prod-like validation | manual promotion | on-demand, HA NAT, some add-ons on |
+| **prod** | production | manual promotion | HA, all add-ons on, real domains/certs |
 
-A change flows **dev → stage → prod**; higher environments require explicit human approval.
+A change flows from dev through stage to prod. Stage and prod dispatches use
+a merged promotion PR and the configured environment reviewers. The workflow
+input is `prod` and the GitHub Environment is `production`. See the
+[protected promotion procedure](.github/promotions/README.md).
 
 The dev EKS API is public but CIDR-restricted for GitHub-hosted runner testing. Stage and prod
 remain private-only; their cluster-facing GitHub Actions jobs must run on a self-hosted runner
@@ -208,7 +148,7 @@ labeled `self-hosted`, `linux`, and `eks-private` with VPC connectivity.
 **Never commit secrets.** `env.hcl` is in Git, so it only holds non-secret config. Secrets
 (Slack webhook, PagerDuty key, Grafana password/SSO) are read from **environment variables**
 at apply time, and app/runtime secrets come from **AWS Secrets Manager** via External Secrets.
-Details: [CONTRIBUTING §6](CONTRIBUTING.md).
+See [AWS workflow setup](docs/aws-prerequisites.md#github-configuration) for GitHub secrets.
 
 ---
 
@@ -228,100 +168,38 @@ Details: [CONTRIBUTING §6](CONTRIBUTING.md).
 
 ---
 
-## 9. Hello-world: your first PR (worked example)
+## 9. Your first PR
 
-This **dev-only** exercise requires an authorized AWS account for the plan, merge and live verification steps.
+Choose a small documentation correction and use the docs maintenance branch
+described in the [branch guide](docs/maintenance-branches.md).
+After editing, inspect the diff, commit and push the branch, then open the PR
+with `gh pr create --base main --head updates/docs`.
 
-**1) Branch and make a one-line change**
-```bash
-git checkout -b chore/bump-dev-nodes
-# in terraform/live/dev/env.hcl change:  node_max_size = 5  ->  node_max_size = 6
-```
-
-**2) Open the PR**
-```bash
-git commit -am "dev: raise node_max_size to 6"
-git push -u origin chore/bump-dev-nodes
-# open the PR in GitHub
-```
-
-**3) Check the PR**
-
-Review the credential-free CI results. AWS-backed plans are a separate
-step. Follow the [AWS checklist](docs/aws-prerequisites.md) before proceeding.
-
-**4) Review and merge**
-
-Review the dev plan and obtain approval before merging. Increasing the
-node limit can increase costs if the cluster scales up.
-
-**5) What happens after merge**
-
-A Terraform change on main runs **Apply dev** only when `AWS_DEPLOYMENT_ENABLED=true`. Confirm that it succeeds
-before testing the cluster. Stage and production require separate promotion
-PRs and manual dispatch.
-
-**6) Confirm**
-```bash
-aws eks update-kubeconfig --name dev-demo --region us-east-2
-kubectl get nodes
-```
-
-That's the entire loop: **edit → PR → plan → review → merge → apply**. Everything else is a
-bigger version of this.
-
----
+Use `gh pr checks` or the PR Checks tab to see which workflows ran. Review
+the push run separately under Actions. CI runs on pushes and on PRs that
+match its path filters. A Markdown-only PR targeting `main` normally shows
+Secret Scan and PR Deployment Smoke on the PR event.
 
 ## 10. Sequence diagrams per scenario
 
-### Infrastructure change
 ```mermaid
 sequenceDiagram
   actor You
-  participant GH as GitHub
-  participant CI as Actions
+  participant GH as GitHub Actions
   participant AWS
-  You->>GH: push branch + open PR (terraform/**)
-  CI->>AWS: terragrunt run-all plan (OIDC)
-  CI-->>GH: plan comment + ci-checks + infracost
-  You->>GH: review plan, approve, merge
-  CI->>AWS: apply dev (auto)
-  CI-->>You: wait for stage approval
-  You->>CI: approve stage
-  CI->>AWS: apply stage
-  CI-->>You: wait for prod approval
-  You->>CI: approve prod
-  CI->>AWS: apply prod
+  You->>GH: Open PR
+  GH->>GH: Run applicable credential-free checks
+  You->>GH: Review and merge
+  alt AWS enabled and dev trigger matches
+    GH->>AWS: Apply dev or publish and deploy images
+  end
+  opt Promote to stage or prod
+    You->>GH: Merge an approved promotion PR and dispatch from main
+    GH->>GH: Verify promotion marker, approval and merge SHA
+    GH-->>You: Request configured environment approval
+    GH->>AWS: Deploy to the selected environment
+  end
 ```
-
-### Application change
-```mermaid
-sequenceDiagram
-  actor You
-  participant GH as GitHub
-  participant CI as Actions
-  participant ECR
-  participant EKS
-  You->>GH: edit apps/** + open PR
-  CI->>CI: docker build + test + Trivy scan (no push)
-  You->>GH: merge to main
-  CI->>ECR: push image :<git-sha> + Cosign sign + SBOM attest
-  CI->>EKS: app-deploy -> helm upgrade (DEV, auto)
-  Note over You,EKS: Promote to stage/prod = manual helm.yml dispatch
-```
-
-### Manual promotion / ops
-```mermaid
-sequenceDiagram
-  actor You
-  participant GH as Actions
-  participant EKS
-  You->>GH: Run workflow helm.yml (cluster=prod-demo, image_tag=<sha>)
-  GH->>EKS: helm upgrade --install color-app (prod)
-  You->>GH: (teardown) Run terragrunt-destroy (env, confirm=destroy)
-```
-
----
 
 ## 11. EKS provisioning flow (what `apply` builds, in order)
 
@@ -332,7 +210,6 @@ flowchart TB
   vpc --> eks[02 EKS: control plane, IAM, OIDC]
   eks --> ng[03 Node group]
   eks --> acc[04 EKS access entries]
-  eks --> iu[09 Image-updater IAM]
   ng --> addons[05 Core add-ons + optional tools]
   addons --> plat[06 Platform: nginx, ArgoCD, metrics, KEDA, Kyverno, Falco, Trivy, OpenCost]
   plat --> autosc[07 Autoscaler: Karpenter / CA]
@@ -348,7 +225,7 @@ flowchart TB
 
 ## 12. Where to go next
 
-- Make a **tiny dev-only PR** (e.g. bump `node_max_size` in `dev/env.hcl`) and watch the static checks.
+- Follow the [AWS-free roadmap](ROADMAP.md#implementation-order-without-an-aws-account) and record local verification evidence.
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) end-to-end before your first infra change.
 - Ask: *which environment does my change apply to on merge?* (That's your blast radius.)
 
