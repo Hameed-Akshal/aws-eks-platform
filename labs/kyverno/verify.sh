@@ -21,6 +21,24 @@ fetch() {
   printf '%s  %s\n' "$digest" "$scratch/$artifact" | shasum -a 256 -c -
 }
 
+apply_policy() {
+  local attempt
+  # Pod readiness can precede the API server reaching the webhook Service.
+  for ((attempt = 1; ; attempt++)); do
+    if kubectl apply -f "$1" > "$scratch/policy-apply.log" 2>&1; then
+      cat "$scratch/policy-apply.log"
+      break
+    fi
+    cat "$scratch/policy-apply.log" >&2
+    if ((attempt == 12)) ||
+      ! grep -Eq '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused' "$scratch/policy-apply.log" ||
+      grep '^Error' "$scratch/policy-apply.log" | grep -qvE '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused'; then
+      exit 1
+    fi
+    sleep 2
+  done
+}
+
 case "${1:-}" in
   offline)
     case "$(uname -s)-$(uname -m)" in
@@ -35,7 +53,12 @@ case "${1:-}" in
     tar -xzf "$scratch/$archive" -C "$scratch" kyverno
     KUBECONFIG="$scratch/no-cluster" "$scratch/kyverno" test labs/kyverno/fixtures
     ;;
-  admission)
+  admission|provenance)
+    if [[ "$1" == provenance ]]; then
+      cluster=color-app-provenance
+      command -v cosign >/dev/null
+      command -v crane >/dev/null
+    fi
     clusters=$(kind get clusters)
     if grep -Fxq "$cluster" <<< "$clusters"; then
       echo "The dedicated Kyverno cluster already exists." >&2
@@ -47,22 +70,14 @@ case "${1:-}" in
     kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG" --wait 120s
     kubectl apply --server-side -f "$scratch/install.yaml"
     kubectl -n kyverno rollout status deployment/kyverno-admission-controller --timeout=240s
+    if [[ "$1" == provenance ]]; then
+      export -f apply_policy
+      bash labs/kyverno/provenance.sh "$scratch"
+      exit 0
+    fi
     kubectl create namespace color-app
     kubectl create namespace color-app-other
-    # Pod readiness can precede the API server reaching the webhook Service.
-    for ((attempt = 1; ; attempt++)); do
-      if kubectl apply -f kubernetes/policies/baseline-policies.yaml > "$scratch/policy-apply.log" 2>&1; then
-        cat "$scratch/policy-apply.log"
-        break
-      fi
-      cat "$scratch/policy-apply.log" >&2
-      if ((attempt == 12)) ||
-        ! grep -Eq '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused' "$scratch/policy-apply.log" ||
-        grep '^Error' "$scratch/policy-apply.log" | grep -qvE '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused'; then
-        exit 1
-      fi
-      sleep 2
-    done
+    apply_policy kubernetes/policies/baseline-policies.yaml
     kubectl wait clusterpolicy --all --for=condition=Ready --timeout=120s
 
     fixtures=labs/kyverno/fixtures
@@ -87,5 +102,5 @@ case "${1:-}" in
     rejected missing-probes require-probes
     rejected root-container require-run-as-nonroot
     ;;
-  *) echo "Usage: bash labs/kyverno/verify.sh {offline|admission}" >&2; exit 2 ;;
+  *) echo "Usage: bash labs/kyverno/verify.sh {offline|admission|provenance}" >&2; exit 2 ;;
 esac
