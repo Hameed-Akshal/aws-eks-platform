@@ -1,0 +1,51 @@
+version: prometheus/v1
+service: color-app-blackbox
+slos:
+  - name: green-availability
+    objective: 99.9
+    description: Successful HTTP probes of the green page
+    sli:
+      events:
+        error_query: |
+          sum(count_over_time(probe_success{job="color-http",color="green"}[{{.window}}]))
+          - sum(sum_over_time(probe_success{job="color-http",color="green"}[{{.window}}]))
+        total_query: |
+          sum(count_over_time(probe_success{job="color-http",color="green"}[{{.window}}]))
+    alerting:
+      name: GreenProbeBudgetBurn
+      page_alert:
+        disable: true
+      ticket_alert:
+        disable: true
+  - name: red-availability
+    objective: 99.9
+    description: Successful HTTP probes of the red page
+    sli:
+      events:
+        error_query: |
+          sum(count_over_time(probe_success{job="color-http",color="red"}[{{.window}}]))
+          - sum(sum_over_time(probe_success{job="color-http",color="red"}[{{.window}}]))
+        total_query: |
+          sum(count_over_time(probe_success{job="color-http",color="red"}[{{.window}}]))
+    alerting:
+      name: RedProbeBudgetBurn
+      page_alert:
+        disable: true
+      ticket_alert:
+        disable: true
+  - name: yellow-availability
+    objective: 99.9
+    description: Successful HTTP probes of the yellow page
+    sli:
+      events:
+        error_query: |
+          sum(count_over_time(probe_success{job="color-http",color="yellow"}[{{.window}}]))
+          - sum(sum_over_time(probe_success{job="color-http",color="yellow"}[{{.window}}]))
+        total_query: |
+          sum(count_over_time(probe_success{job="color-http",color="yellow"}[{{.window}}]))
+    alerting:
+      name: YellowProbeBudgetBurn
+      page_alert:
+        disable: true
+      ticket_alert:
+        disable: true

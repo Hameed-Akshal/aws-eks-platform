@@ -39,6 +39,10 @@ Roadmap step 6 checks expected Kyverno admissions and denials with [CLI fixtures
 
 Roadmap step 7 verifies all three colors’ server spans and HTTP metrics in the [Kind collector lab](labs/otel/README.md).
 
+## Local synthetic availability
+
+Roadmap step 8 exercises probe results and Sloth error budgets in the [Blackbox lab](labs/blackbox/README.md).
+
 ## Planned experiments
 
 Follow the [roadmap](ROADMAP.md#cloud-native-learning-path) in order. Each ticket
