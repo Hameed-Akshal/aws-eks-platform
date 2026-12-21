@@ -83,3 +83,9 @@ rollouts:
 # Enable only in the disposable Gateway API lab.
 gateway:
   enabled: false
+
+# Local OTLP exercise. Each color gets a request-handling container beside nginx.
+telemetry:
+  enabled: false
+  image: color-otel-proxy:kind-local
+  endpoint: http://otel-collector.otel-local.svc.cluster.local:4318

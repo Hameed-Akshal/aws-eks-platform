@@ -90,6 +90,39 @@ spec:
               mountPath: /tmp
             - name: nginx-cache
               mountPath: /var/cache/nginx
+        {{- if $.Values.telemetry.enabled }}
+        - name: telemetry
+          image: {{ $.Values.telemetry.image | quote }}
+          env:
+            - name: COLOR
+              value: {{ $color | quote }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ $.Values.telemetry.endpoint | quote }}
+          ports:
+            - name: telemetry
+              containerPort: 8081
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: telemetry
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: telemetry
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+        {{- end }}
       volumes:
         - name: tmp
           emptyDir: {}

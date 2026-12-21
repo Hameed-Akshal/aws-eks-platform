@@ -15,7 +15,7 @@ the relevant checks have run on EKS.
 | 4 | [Gateway API and HTTPRoute](labs/gateway/README.md) | Verify all three paths through one Kind gateway and check that unmatched requests return HTTP 404. |
 | 5 | [Kubescape and kube-bench](labs/security/README.md) | Review CI findings from four Helm renders and the generic CIS benchmark on a disposable Kind node. |
 | 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
-| 7 | OpenTelemetry instrumentation | Emit application traces and metrics and verify receipt by a local collector. |
+| 7 | [OpenTelemetry instrumentation](labs/otel/README.md) | Verify server spans, request counts and latency histograms from all three colors in a local collector on Kind. |
 | 8 | Blackbox Exporter and Sloth | Probe the local app, generate SLO rules and validate error-budget behavior. |
 | 9 | Backstage | Register the color app in the local catalog and exercise a software template. |
 | 10 | Crossplane | Exercise a self-service API with local or simulated resources. |
@@ -88,7 +88,7 @@ contributes and the [review checklist](CONTRIBUTING.md#experiment-review) for PR
 - **Synthetic/blackbox** probes for public endpoints.
 - Prometheus **long-term storage** (Thanos / Mimir).
 - **Dashboards-as-code** via the Terraform `grafana` provider.
-- In-app **OpenTelemetry instrumentation** (the app currently emits no traces/metrics).
+- Extend [local OpenTelemetry instrumentation](labs/otel/README.md) to live workloads and validate exporter connectivity.
 - Grafana OnCall / incident management; link `runbook_url` in every alert.
 
 ## Delivery / platform engineering

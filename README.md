@@ -21,6 +21,12 @@ Run kube-bench against a disposable Kind node to review applicable CIS checks.
 GitHub Actions publishes findings in the job summary. Both tools work without
 AWS. See the [local security runbook](labs/security/README.md).
 
+## Local application telemetry
+
+The [OpenTelemetry lab](labs/otel/README.md) captures traces and metrics from
+all three colors on Kind. CI verifies the collector receives both signals for
+each color and checks that the pages still match their originals.
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

@@ -211,6 +211,8 @@ out of PR inputs. Live evidence belongs in a separate dev or stage review.
 
 Run the [offline fixtures and Kind admission checks](labs/kyverno/README.md) when changing baseline policies.
 
+Use the [OpenTelemetry smoke test](labs/otel/README.md) to verify signal delivery when changing local instrumentation.
+
 ## Experiment review
 
 For each [roadmap experiment](ROADMAP.md#cloud-native-learning-path), include

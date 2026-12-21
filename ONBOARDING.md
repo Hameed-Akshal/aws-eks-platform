@@ -31,6 +31,8 @@ and the separate live procedure. No AWS account is needed for this step.
 
 Review the [local security runbook](labs/security/README.md) for manifest and Kind CIS checks without AWS.
 
+Use the [OpenTelemetry lab](labs/otel/README.md) to follow a color request into the local collector as a trace and metrics.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |
