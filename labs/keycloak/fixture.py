@@ -6,6 +6,7 @@ from http.cookiejar import CookieJar, DefaultCookiePolicy
 import json
 from pathlib import Path
 import secrets
+import time
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, ProxyHandler, Request, build_opener
@@ -149,6 +150,50 @@ def sign_in(username, password):
     return session
 
 
+def verify_prometheus(directory, viewer, anonymous):
+    resources = json.loads((directory / "network.json").read_text())["items"]
+    services = {item["metadata"]["name"]: item["spec"] for item in resources if item["kind"] == "Service"}
+    require("prometheus" in services, "Prometheus Service missing")
+    for name, spec in services.items():
+        require(
+            spec["type"] == "ClusterIP" and not spec.get("externalIPs")
+            and not any(port.get("nodePort") for port in spec["ports"]),
+            f"Service {name} exposes an external endpoint",
+        )
+    require(not any(item["kind"] == "Ingress" for item in resources), "Unexpected ingress in monitoring lab")
+    require(not (directory / "gateway-resources").read_text().strip(), "Unexpected Gateway API resources")
+    for pod in (item for item in resources if item["kind"] == "Pod"):
+        spec = pod["spec"]
+        ports = (port for container in spec["containers"] for port in container.get("ports", []))
+        require(not spec.get("hostNetwork") and not any(port.get("hostPort") for port in ports),
+                f"Pod {pod['metadata']['name']} exposes a host port")
+
+    proxy = GRAFANA + "/api/datasources/proxy/uid/monitoring-prometheus/api/v1"
+    query = proxy + "/query?" + urlencode({"query": 'up{job="monitoring-lab-prometheus"}'})
+    require(request(anonymous, query)[0] == 401, "Anonymous client can query Prometheus through Grafana")
+    # Readiness can precede the first scheduled scrape.
+    for _ in range(10):
+        status, _, body = request(viewer, query)
+        require(status == 200, f"Grafana Prometheus query failed (HTTP {status})")
+        result = json.loads(body)
+        require(result["status"] == "success", "Prometheus query was unsuccessful")
+        if any(
+            sample["metric"].get("job") == "monitoring-lab-prometheus" and sample["value"][1] == "1"
+            for sample in result["data"]["result"]
+        ):
+            break
+        time.sleep(2)
+    else:
+        raise RuntimeError("Grafana did not return the healthy Prometheus scrape sample")
+
+    status, _, body = request(viewer, proxy + "/status/flags")
+    require(status == 200, f"Could not check Prometheus flags through Grafana (HTTP {status})")
+    flags = json.loads(body)["data"]
+    for flag in ("web.enable-admin-api", "web.enable-lifecycle"):
+        require(flags[flag] == "false", f"Prometheus {flag} is enabled")
+    print("Grafana queried internal Prometheus, anonymous access was denied, and no external endpoint was configured")
+
+
 def verify(directory):
     passwords = json.loads((directory / "passwords.json").read_text())
     anonymous, _ = browser()
@@ -206,6 +251,7 @@ def verify(directory):
     require(status == 200 and json.loads(body)["spec"]["title"] == "Monitoring lab updated",
             "Viewer could not read the Editor's updated dashboard")
     print("Editor can create and edit the same dashboard")
+    verify_prometheus(directory, viewer, anonymous)
 
 
 if __name__ == "__main__":

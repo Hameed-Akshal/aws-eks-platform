@@ -15,8 +15,8 @@ bash labs/keycloak/lab.sh
 ```
 
 The script creates the `color-app-keycloak` cluster, imports a disposable
-realm and waits for both services. Keycloak and Grafana use ClusterIP
-Services and temporary loopback port forwards. Grafana exchanges the
+realm and waits for Keycloak, Grafana and Prometheus. Keycloak and Grafana use
+ClusterIP Services and temporary loopback port forwards. Grafana exchanges the
 authorization code over the cluster network and maps Keycloak groups to
 Grafana roles. The client requires PKCE. The script removes both forwards,
 the cluster and the temporary credentials on exit. After a forced
@@ -32,6 +32,21 @@ denial for the observer's real port-forward request, then verifies the
 operator's forward listens only on `127.0.0.1:13000` and serves the
 Grafana requests used below. These identities exercise Kubernetes access
 separately from the Keycloak accounts used to sign in to Grafana.
+
+## Prometheus API isolation
+
+Prometheus scrapes itself and is available through a ClusterIP Service.
+Grafana uses an internal data source URL and the Viewer queries a real
+`up` sample through Grafana's server-side proxy. An anonymous request
+through that proxy returns HTTP 401. The lab checks that the Prometheus
+admin and lifecycle flags are disabled.
+
+The verification inventories the disposable namespace's Services,
+Ingresses and Pods for external routes, node ports and host ports. The
+cluster has no Gateway API resources and the script starts no Prometheus
+port forward. Together these checks establish the lab's external access
+boundary. [Grafana Prometheus data source](https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/) ·
+[Prometheus security model](https://prometheus.io/docs/operating/security/)
 
 ## Expected results
 

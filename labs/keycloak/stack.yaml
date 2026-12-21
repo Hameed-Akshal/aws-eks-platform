@@ -65,6 +65,10 @@ spec:
           image: grafana/grafana:13.4.0
           ports:
             - containerPort: 3000
+          volumeMounts:
+            - name: datasource
+              mountPath: /etc/grafana/provisioning/datasources
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /api/health
@@ -124,6 +128,13 @@ spec:
               value: >-
                 contains(groups[*], 'grafana-editors') && 'Editor' ||
                 contains(groups[*], 'grafana-viewers') && 'Viewer'
+      volumes:
+        - name: datasource
+          configMap:
+            name: monitoring-prometheus
+            items:
+              - key: datasource.yml
+                path: datasource.yml
 ---
 apiVersion: v1
 kind: Service

@@ -47,9 +47,13 @@ kubectl create namespace "$namespace"
 monitoring=(kubectl -n "$namespace")
 "${monitoring[@]}" create secret generic keycloak-realm --from-file="$scratch/monitoring-realm.json"
 "${monitoring[@]}" create secret generic grafana-oauth --from-file="client=$scratch/client" --from-file="admin=$scratch/admin"
-"${monitoring[@]}" apply -f labs/keycloak/stack.yaml -f labs/keycloak/port-forward-rbac.yaml
+"${monitoring[@]}" apply -f labs/keycloak/stack.yaml -f labs/keycloak/port-forward-rbac.yaml \
+  -f labs/keycloak/prometheus.yaml
 "${monitoring[@]}" rollout status deploy/keycloak --timeout=300s
 "${monitoring[@]}" rollout status deploy/grafana --timeout=180s
+"${monitoring[@]}" rollout status deploy/prometheus --timeout=180s
+"${monitoring[@]}" get services,ingresses,pods -o json >"$scratch/network.json"
+kubectl api-resources --api-group=gateway.networking.k8s.io -o name >"$scratch/gateway-resources"
 
 # Use the same service discovery access for both identities so the negative
 # request reaches the API server's pod port-forward authorization check.
