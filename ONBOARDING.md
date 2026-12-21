@@ -33,6 +33,8 @@ Review the [local security runbook](labs/security/README.md) for manifest and Ki
 
 Use the [OpenTelemetry lab](labs/otel/README.md) to follow a color request into the local collector as a trace and metrics.
 
+Use the [Blackbox and Sloth lab](labs/blackbox/README.md) to see how a failed local probe spends one color’s budget.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |

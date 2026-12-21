@@ -1,0 +1,45 @@
+rule_files: [rules.yaml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'probe_success{job="color-http",color="green"}'
+        values: "1+0x12"
+      - series: 'probe_success{job="color-http",color="red"}'
+        values: "1+0x12"
+      - series: 'probe_success{job="color-http",color="yellow"}'
+        values: "1+0x12"
+    promql_expr_test:
+      - expr: slo:period_error_budget_remaining:ratio
+        eval_time: 1m
+        exp_samples:
+          - labels: 'slo:period_error_budget_remaining:ratio{sloth_id="color-app-blackbox-green-availability",sloth_service="color-app-blackbox",sloth_slo="green-availability",sloth_window="30d"}'
+            value: 1
+          - labels: 'slo:period_error_budget_remaining:ratio{sloth_id="color-app-blackbox-red-availability",sloth_service="color-app-blackbox",sloth_slo="red-availability",sloth_window="30d"}'
+            value: 1
+          - labels: 'slo:period_error_budget_remaining:ratio{sloth_id="color-app-blackbox-yellow-availability",sloth_service="color-app-blackbox",sloth_slo="yellow-availability",sloth_window="30d"}'
+            value: 1
+  - interval: 5s
+    input_series:
+      - series: 'probe_success{job="color-http",color="green"}'
+        values: "0+0x12"
+      - series: 'probe_success{job="color-http",color="red"}'
+        values: "1+0x12"
+      - series: 'probe_success{job="color-http",color="yellow"}'
+        values: "1+0x12"
+    promql_expr_test:
+      - expr: slo:period_error_budget_remaining:ratio < bool 0
+        eval_time: 1m
+        exp_samples:
+          - labels: '{sloth_id="color-app-blackbox-green-availability",sloth_service="color-app-blackbox",sloth_slo="green-availability",sloth_window="30d"}'
+            value: 1
+          - labels: '{sloth_id="color-app-blackbox-red-availability",sloth_service="color-app-blackbox",sloth_slo="red-availability",sloth_window="30d"}'
+            value: 0
+          - labels: '{sloth_id="color-app-blackbox-yellow-availability",sloth_service="color-app-blackbox",sloth_slo="yellow-availability",sloth_window="30d"}'
+            value: 0
+  - interval: 5s
+    input_series: []
+    promql_expr_test:
+      - expr: slo:period_error_budget_remaining:ratio
+        eval_time: 1m
+        exp_samples: []

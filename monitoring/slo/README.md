@@ -31,6 +31,8 @@ promtool test rules color-app.test.yml
 
 ## Synthetic traffic and recovery drills
 
+The [Blackbox and Sloth lab](../../labs/blackbox/README.md) measures per-color synthetic availability on Kind and keeps its recording rules separate from this ingress SLO.
+
 For live [k6 runs](../../labs/k6/README.md) and [recovery drills](../../ROADMAP.md#cloud-native-learning-path), use a dedicated lab host or namespace that
 can be distinguished in the actual ingress metrics. Verify the SLO query
 excludes it before generating traffic. A client tag alone cannot filter the

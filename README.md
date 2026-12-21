@@ -27,6 +27,10 @@ The [OpenTelemetry lab](labs/otel/README.md) captures traces and metrics from
 all three colors on Kind. CI verifies the collector receives both signals for
 each color and checks that the pages still match their originals.
 
+## Local availability objectives
+
+The [Blackbox and Sloth lab](labs/blackbox/README.md) probes all three colors and verifies per-color error budgets through a fault and recovery on Kind.
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

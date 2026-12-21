@@ -16,7 +16,7 @@ the relevant checks have run on EKS.
 | 5 | [Kubescape and kube-bench](labs/security/README.md) | Review CI findings from four Helm renders and the generic CIS benchmark on a disposable Kind node. |
 | 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
 | 7 | [OpenTelemetry instrumentation](labs/otel/README.md) | Verify server spans, request counts and latency histograms from all three colors in a local collector on Kind. |
-| 8 | Blackbox Exporter and Sloth | Probe the local app, generate SLO rules and validate error-budget behavior. |
+| 8 | [Blackbox Exporter and Sloth](labs/blackbox/README.md) | Verify all three probes, then isolate green budget burn and observe probe recovery on Kind. |
 | 9 | Backstage | Register the color app in the local catalog and exercise a software template. |
 | 10 | Crossplane | Exercise a self-service API with local or simulated resources. |
 
