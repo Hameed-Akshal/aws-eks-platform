@@ -1,0 +1,35 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: configmap-lab
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: requester
+  namespace: configmap-lab
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: configmap-requester
+  namespace: configmap-lab
+rules:
+  - apiGroups: [platform.example.org]
+    resources: [configmaprequests]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: configmap-requester
+  namespace: configmap-lab
+subjects:
+  - kind: ServiceAccount
+    name: requester
+    namespace: configmap-lab
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: configmap-requester

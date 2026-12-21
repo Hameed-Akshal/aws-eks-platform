@@ -12,6 +12,7 @@ on:
       - 'labs/rollouts/**'
       - 'labs/gateway/**'
       - 'labs/blackbox/**'
+      - 'labs/crossplane/**'
       - 'labs/otel/**'
       - 'labs/security/**'
       - 'argocd/local/**'
@@ -254,6 +255,24 @@ jobs:
           GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
           trap 'bash labs/blackbox/lab.sh down' EXIT
           bash labs/blackbox/lab.sh up
+
+  crossplane-kind:
+    name: Local Crossplane ConfigMap lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v3.16.2
+      - name: Create, update and delete through the local API
+        run: |
+          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          trap 'bash labs/crossplane/lab.sh down' EXIT
+          bash labs/crossplane/lab.sh up
 
   k6-baseline:
     name: k6 color baseline (loopback only)

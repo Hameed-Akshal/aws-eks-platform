@@ -14,11 +14,11 @@ the relevant checks have run on EKS.
 | 3 | [Argo Rollouts and Spec Kit pilot](labs/rollouts/README.md) | Promote a green canary, abort a separate candidate and verify the stable Service on Kind. |
 | 4 | [Gateway API and HTTPRoute](labs/gateway/README.md) | Verify all three paths through one Kind gateway and check that unmatched requests return HTTP 404. |
 | 5 | [Kubescape and kube-bench](labs/security/README.md) | Review CI findings from four Helm renders and the generic CIS benchmark on a disposable Kind node. |
-| 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
+| 6 | [Kyverno policy testing](labs/kyverno/README.md) | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
 | 7 | [OpenTelemetry instrumentation](labs/otel/README.md) | Verify server spans, request counts and latency histograms from all three colors in a local collector on Kind. |
 | 8 | [Blackbox Exporter and Sloth](labs/blackbox/README.md) | Verify all three probes, then isolate green budget burn and observe probe recovery on Kind. |
 | 9 | [Backstage catalog and starter template](labs/backstage/README.md) | Find one component for all three colors, dry-run the template and check the generated service health. |
-| 10 | Crossplane | Exercise a self-service API with local or simulated resources. |
+| 10 | [Crossplane self-service ConfigMaps](labs/crossplane/README.md) | Verify that a namespaced request creates, updates and removes a ConfigMap on Kind. |
 
 Adapt existing labs to local Kubernetes where useful. Use separate disposable
 clusters for Cilium and Chaos Mesh exercises. Track EKS-specific results
@@ -95,7 +95,7 @@ contributes and the [review checklist](CONTRIBUTING.md#experiment-review) for PR
 - Full **GitOps**: app-of-apps + **ApplicationSets** per environment remains future work.
 - **Preview environments per PR** (ephemeral namespaces). Phase 1 is the [offline render contract](docs/pr-review-environments.md); live dev rollout and cleanup are not enabled.
 - Extend the [local Backstage portal](labs/backstage/README.md) with production authentication and additional templates when needed.
-- **Crossplane** for self-service infrastructure from Kubernetes.
+- Extend the [local Crossplane API](labs/crossplane/README.md) when additional self-service resources are needed.
 - Developer namespaces with `ResourceQuota` / `LimitRange` and golden-path charts.
 
 ## Cost
