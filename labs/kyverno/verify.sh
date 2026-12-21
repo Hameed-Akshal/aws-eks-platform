@@ -89,3 +89,5 @@ case "${1:-}" in
     ;;
   *) echo "Usage: bash labs/kyverno/verify.sh {offline|admission}" >&2; exit 2 ;;
 esac
+
+# Temporary path-routing fixture for PR #43.
