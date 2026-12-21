@@ -168,9 +168,9 @@ before changing these settings.
 | Alertmanager not notifying | `enable_alertmanager_routing=true` and the relevant `*_URL`/`*_KEY` env var exported at apply time. |
 | `terraform apply` rejects EKS version | The pinned `eks_version` isn't offered in the region; bump/lower it in `env.hcl`. |
 
-Grafana and Prometheus ingress is disabled by default. Use a private access path or port-forward
-for operations; do not enable monitoring ingress until authentication or approved source CIDRs
-are configured.
+Grafana and Prometheus ingress is disabled by default. Follow the
+[monitoring access guide](docs/monitoring-access.md) for operator access and
+the checks required before enabling shared access.
 
 ---
 
