@@ -1,0 +1,24 @@
+{
+  "name": "app",
+  "version": "0.0.0",
+  "private": true,
+  "bundled": true,
+  "backstage": {
+    "role": "frontend"
+  },
+  "scripts": {
+    "start": "backstage-cli package start",
+    "build": "backstage-cli package build"
+  },
+  "dependencies": {
+    "@backstage/cli": "0.37.0",
+    "@backstage/frontend-defaults": "0.5.9",
+    "@backstage/plugin-auth": "0.1.15",
+    "@backstage/plugin-catalog": "2.2.0",
+    "@backstage/plugin-scaffolder": "1.41.1",
+    "@backstage/ui": "0.20.1",
+    "react": "^18.0.2",
+    "react-dom": "^18.0.2",
+    "react-router-dom": "^6.30.2"
+  }
+}

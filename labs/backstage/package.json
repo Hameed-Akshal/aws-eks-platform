@@ -1,0 +1,21 @@
+{
+  "name": "color-platform",
+  "private": true,
+  "packageManager": "yarn@4.13.0",
+  "engines": {
+    "node": "^24.15.0 || ^26.13.0"
+  },
+  "scripts": {
+    "start": "backstage-cli repo start",
+    "start:backend": "yarn workspace backend start",
+    "build:app": "yarn workspace app build",
+    "verify": "node verify.mjs"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@backstage/cli": "0.37.0",
+    "typescript": "~5.9.0"
+  }
+}

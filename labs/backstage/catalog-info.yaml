@@ -1,0 +1,27 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform
+  description: Local platform lab owners
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: color-app
+  title: Color App
+  description: One service with green, red and yellow pages
+  tags: [green, red, yellow, kind]
+  links:
+    - title: Local Kind runbook
+      url: https://github.com/Hameed-Akshal/aws-eks-platform/blob/main/labs/kind/README.md
+    - title: Argo CD GitOps runbook
+      url: https://github.com/Hameed-Akshal/aws-eks-platform/blob/main/labs/gitops/README.md
+    - title: Synthetic availability runbook
+      url: https://github.com/Hameed-Akshal/aws-eks-platform/blob/main/labs/blackbox/README.md
+spec:
+  type: service
+  lifecycle: experimental
+  owner: group:default/platform

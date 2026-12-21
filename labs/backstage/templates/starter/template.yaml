@@ -1,0 +1,25 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: starter-service
+  title: Starter HTTP Service
+  description: Preview a dependency-free Node.js service with a health endpoint.
+spec:
+  owner: group:default/platform
+  type: service
+  parameters:
+    - title: Service details
+      required: [name]
+      properties:
+        name:
+          title: Service name
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,39}$'
+  steps:
+    - id: fetch
+      name: Render starter files
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}

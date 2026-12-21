@@ -17,7 +17,7 @@ the relevant checks have run on EKS.
 | 6 | Kyverno policy testing | Run positive and negative policy fixtures in CI and verify representative admission decisions locally. |
 | 7 | [OpenTelemetry instrumentation](labs/otel/README.md) | Verify server spans, request counts and latency histograms from all three colors in a local collector on Kind. |
 | 8 | [Blackbox Exporter and Sloth](labs/blackbox/README.md) | Verify all three probes, then isolate green budget burn and observe probe recovery on Kind. |
-| 9 | Backstage | Register the color app in the local catalog and exercise a software template. |
+| 9 | [Backstage catalog and starter template](labs/backstage/README.md) | Find one component for all three colors, dry-run the template and check the generated service health. |
 | 10 | Crossplane | Exercise a self-service API with local or simulated resources. |
 
 Adapt existing labs to local Kubernetes where useful. Use separate disposable
@@ -94,7 +94,7 @@ contributes and the [review checklist](CONTRIBUTING.md#experiment-review) for PR
 ## Delivery / platform engineering
 - Full **GitOps**: app-of-apps + **ApplicationSets** per environment remains future work.
 - **Preview environments per PR** (ephemeral namespaces). Phase 1 is the [offline render contract](docs/pr-review-environments.md); live dev rollout and cleanup are not enabled.
-- **Backstage** internal developer portal + software templates.
+- Extend the [local Backstage portal](labs/backstage/README.md) with production authentication and additional templates when needed.
 - **Crossplane** for self-service infrastructure from Kubernetes.
 - Developer namespaces with `ResourceQuota` / `LimitRange` and golden-path charts.
 

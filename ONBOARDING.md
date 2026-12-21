@@ -35,6 +35,8 @@ Use the [OpenTelemetry lab](labs/otel/README.md) to follow a color request into 
 
 Use the [Blackbox and Sloth lab](labs/blackbox/README.md) to see how a failed local probe spends one color’s budget.
 
+Use the [local Backstage portal](labs/backstage/README.md) to find the color app and try its starter service template.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |
