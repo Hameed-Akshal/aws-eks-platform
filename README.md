@@ -35,6 +35,10 @@ The [Blackbox and Sloth lab](labs/blackbox/README.md) probes all three colors an
 
 The [Backstage lab](labs/backstage/README.md) registers one catalog component for all three colors and tests a starter HTTP service template without AWS.
 
+## Local self-service infrastructure
+
+The [Crossplane lab](labs/crossplane/README.md) exposes a ConfigMap request API on Kind and verifies creation, update and deletion without AWS.
+
 ## No AWS account yet?
 
 **AWS deployment is off by default.** Leave the repository variable

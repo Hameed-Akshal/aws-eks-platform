@@ -1,0 +1,62 @@
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: configmaprequests.platform.example.org
+spec:
+  group: platform.example.org
+  names:
+    kind: ConfigMapRequest
+    plural: configmaprequests
+  scope: Namespaced
+  enforcedCompositionRef:
+    name: local-configmap
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [message]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 256
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: local-configmap
+spec:
+  compositeTypeRef:
+    apiVersion: platform.example.org/v1alpha1
+    kind: ConfigMapRequest
+  mode: Pipeline
+  pipeline:
+    - step: create-configmap
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: requested-configmap
+            base:
+              apiVersion: v1
+              kind: ConfigMap
+              data: {}
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: metadata.name
+                toFieldPath: metadata.name
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.message
+                toFieldPath: data.message
+                policy:
+                  fromFieldPath: Required
+            readinessChecks:
+              - type: None

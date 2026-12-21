@@ -1,0 +1,7 @@
+apiVersion: platform.example.org/v1alpha1
+kind: ConfigMapRequest
+metadata:
+  name: color-settings
+  namespace: configmap-lab
+spec:
+  message: initial color settings

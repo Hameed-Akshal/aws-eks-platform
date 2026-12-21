@@ -47,6 +47,10 @@ Roadmap step 8 exercises probe results and Sloth error budgets in the [Blackbox 
 
 Roadmap step 9 checks the single color app component and runs the generated starter service from the [Backstage lab](labs/backstage/README.md).
 
+## Local self-service verification
+
+Roadmap step 10 verifies a requester can create, update and delete a ConfigMap through the [Crossplane API lab](labs/crossplane/README.md).
+
 ## Planned experiments
 
 Follow the [roadmap](ROADMAP.md#cloud-native-learning-path) in order. Each ticket

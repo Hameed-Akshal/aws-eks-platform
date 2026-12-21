@@ -37,6 +37,8 @@ Use the [Blackbox and Sloth lab](labs/blackbox/README.md) to see how a failed lo
 
 Use the [local Backstage portal](labs/backstage/README.md) to find the color app and try its starter service template.
 
+Use the [Crossplane lab](labs/crossplane/README.md) to request and reconcile a ConfigMap on a disposable Kind cluster.
+
 ## Finding the right monitoring tool
 
 | Question | Start here |
