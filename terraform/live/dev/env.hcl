@@ -152,3 +152,5 @@ locals {
   enable_vpc_flow_logs       = true
   vpc_flow_log_retention_in_days = 365
 }
+
+# Temporary path-routing fixture for PR #43.
