@@ -49,7 +49,20 @@ case "${1:-}" in
     kubectl -n kyverno rollout status deployment/kyverno-admission-controller --timeout=240s
     kubectl create namespace color-app
     kubectl create namespace color-app-other
-    kubectl apply -f kubernetes/policies/baseline-policies.yaml
+    # Pod readiness can precede the API server reaching the webhook Service.
+    for ((attempt = 1; ; attempt++)); do
+      if kubectl apply -f kubernetes/policies/baseline-policies.yaml > "$scratch/policy-apply.log" 2>&1; then
+        cat "$scratch/policy-apply.log"
+        break
+      fi
+      cat "$scratch/policy-apply.log" >&2
+      if ((attempt == 12)) ||
+        ! grep -Eq '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused' "$scratch/policy-apply.log" ||
+        grep '^Error' "$scratch/policy-apply.log" | grep -qvE '^Error from server .*failed calling webhook "mutate-policy\.kyverno\.svc".*connection refused'; then
+        exit 1
+      fi
+      sleep 2
+    done
     kubectl wait clusterpolicy --all --for=condition=Ready --timeout=120s
 
     fixtures=labs/kyverno/fixtures
