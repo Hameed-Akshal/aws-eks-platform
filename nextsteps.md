@@ -39,7 +39,7 @@ Open work comes first. A merged code change does not close a separate runtime-va
 | SEC-007 | `[BLOCKED]` | High | Grafana/Prometheus ingress | Keep monitoring private until SSO or approved source restrictions exist. | Approved IdP or network access design. | HTTP/authentication tests. |
 | SEC-008 | `[BLOCKED]` | High | EKS access entries | Remove implicit creator admin and verify explicit runtime admin ARNs. | `EKS_ADMIN_ACCESS_ARNS_<ENV>`, private runner, admin identity. | EKS access inspection and auth tests. |
 | COST-001 | `[BLOCKED]` | Medium | Dev environment | Reduce dev add-ons and resource footprint. | Private runner and dev plan/apply access. | Plan, pod usage, apply-duration comparison. |
-| SEC-010 | `[IN REVIEW]` | Medium | Trivy/tfsec/Checkov/Kyverno | Verify image and IaC scanner blocking and exception scope without AWS. | The [Flow Logs exception review](#sec-010-vpc-flow-logs-exception-review) recommends retaining the current scope through its existing expiry. Trivy and Checkov have no active exceptions. [CODEOWNERS](.github/CODEOWNERS) names the reviewer. The main ruleset does not require code-owner approval, and PR #6 has no recorded approving review. | Three [scanner fixture tests](labs/security/README.md#scanner-exception-regression-checks) passed with Trivy 0.70.0, tfsec 1.28.14 and Checkov 3.4.15. The Checkov gate tests and step 6 Kyverno evidence cover the other documented checks. |
+| SEC-013 | `[BLOCKED]` | Medium | Dev VPC Flow Logs to CloudWatch | Verify live delivery from a newly created dev network interface to the pre-created log group. | Platform-team. Needs authorized dev AWS access and permission to inspect flow-log delivery and CloudWatch records. Reassess the exception by January 31, 2027. | Confirm successful delivery status and find a record for the new interface in the expected log group. Record the result in the [exception review](#sec-010-vpc-flow-logs-exception-review). |
 | OPS-001 | `[BLOCKED]` | Critical | `runner/linux/`, `.github/private-runner-bootstrap.md`, `runner/linux/ec2-setup.md`, `EKS_PUBLIC_ACCESS_CIDRS_DEV`, WarpBuild | Dev uses public GitHub runners; stage/prod may use EC2 or WarpBuild private Linux runners. | Runtime dev CIDR allowlist; private runner VPC routing, private DNS, tools, scoped IAM, restricted runner group, and labels. | EC2/WarpBuild preflight, dev public tests, and private stage/prod checks. |
 | OPS-002 | `[BLOCKED]` | High | Runtime workflows | Verify EKS, Helm, Kyverno, MSK, Velero, and security services without applying infrastructure. | Private runner, AWS roles, environments, enabled services. | `runtime-verify.yml`, `backup-restore-verify.yml`, `msk-verify.yml`, `security-services-verify.yml`. |
 | OPS-003 | `[BLOCKED]` | High | `12-security-services` | Roll out Config, conformance pack, GuardDuty, and Security Hub stage-first. | Account ownership confirmed; Config bucket/role available. | `security-services-verify.yml`. |
@@ -49,7 +49,7 @@ Open work comes first. A merged code change does not close a separate runtime-va
 
 ## SEC-010 VPC Flow Logs exception review
 
-**Recommendation.** Retain the existing resource-level
+**Owner decision.** The repository owner approved retaining the existing resource-level
 `aws-iam-no-policy-wildcards` exception for `aws_iam_role_policy.flow_logs[0]`
 through its current expiry on **2027-02-01**. Platform-team owns the
 [exception register entry](.tfsec-exclusions.md#vpc-flow-logs-delivery).
@@ -76,8 +76,8 @@ expected resource with ignores disabled. The [scope and expiry regression](labs/
 confirmed the exception leaves an unexcepted sibling blocking and expiry
 restores the original findings. Both [Terraform mock plan tests](terraform/modules/01-vpc/tests/flow_logs_iam.tftest.hcl)
 passed. These checks verify the configured policy and scanner behavior.
-Keep SEC-010 in review pending the designated reviewer's decision. Track
-live delivery separately until dev AWS access is available.
+SEC-010 covers the completed AWS-free review. SEC-013 tracks live delivery
+verification once dev AWS access is available.
 
 ## Planned experiments
 
@@ -155,6 +155,7 @@ Completed repository or configuration work, with verification and any remaining 
 | CLEAN-001 | `[DONE]` | Medium | Repository structure | Removed unused Argo CD examples/image-updater, manual RBAC templates, and LocalStack harness. | Core Helm/Terraform/security paths retained. | Stale-reference scan and Terraform formatting. |
 | PLAN-001 | `[DONE]` | High | `policy/`, Terraform policy workflow | Evaluate machine-readable plans with Conftest. | Rego policies and plan JSON workflow implemented. | `terraform-policy.yml`; uploaded plan artifacts. |
 | OBS-001 | `[DONE]` | Medium | Prometheus/MSK dashboards | Add color-app SLO and generic MSK broker alerts/dashboard. | kube-prometheus-stack and metrics available; topic/group thresholds remain pending. | PrometheusRule and Grafana validation. |
+| SEC-010 | `[DONE]` | Medium | Trivy/tfsec/Checkov/Kyverno | Verified scanner blocking and exception scope without AWS. | Repository owner approved retaining the [Flow Logs exception](#sec-010-vpc-flow-logs-exception-review) through its existing February 1, 2027 expiry. SEC-013 tracks live delivery. | [Scanner fixtures](labs/security/README.md#scanner-exception-regression-checks), Checkov gate tests, Kind Kyverno admission checks and both Flow Logs Terraform mock tests passed. Review documented in [PR #41](https://github.com/Hameed-Akshal/aws-eks-platform/pull/41). |
 | SEC-011 | `[DONE]` | High | Secret scanning | Scan repository/history with Gitleaks. | Synthetic examples only; real secrets remain blocking. | `secret-scan.yml`. |
 | SEC-012 | `[DONE]` | High | AWS security services | Add opt-in GuardDuty, Security Hub, AWS Config, and conformance pack module owned by `admin`. | Disabled by default; Config bucket/role created or supplied when enabled. | Offline module validation; private-runner AWS verification pending. |
 | OPS-004 | `[DONE]` | High | `main` branch protection | Require PRs for changes to `main`; block bypasses, force pushes, and deletion. | Repository rule verified; no change to other branch targets. | [Main PR-only ruleset](https://github.com/Hameed-Akshal/aws-eks-platform/settings/rules/29980745). |
