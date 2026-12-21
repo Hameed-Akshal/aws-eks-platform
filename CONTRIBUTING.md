@@ -65,15 +65,21 @@ changes get validation. To roll out a chart-only change, dispatch Helm with an
 existing release SHA after merging.
 
 **Documentation-only changes.** A PR targeting `main` runs secret scanning and the
-offline deployment smoke check. The branch push also starts the push-enabled
-CI, policy syntax and secret scan workflows. Individual jobs have their own
-conditions. Check the PR's Checks tab and the push run in Actions for each result.
+offline deployment smoke check. The CI selector reports that no validation jobs
+apply. Feature-branch pushes can still trigger separate workflows, including
+secret scanning.
+
+The CI selector uses the PR diff or the files changed by a push to `main`.
+Terraform, workflow, manifest and local lab checks each run for their own inputs.
+Shared inputs such as the app chart also select the labs that use them. Changes
+to the CI workflow or selector run the full set to verify routing. The
+[selector](.github/scripts/ci_paths.py) lists the paths each job uses.
 
 ### CI workflow reference
 
 | Workflow | Trigger | Purpose |
 |---|---|---|
-| [ci-checks](.github/workflows/ci-checks.yml) | Any push, PRs matching infrastructure, app, lab or workflow paths | Static checks and applicable credential-free tests |
+| [ci-checks](.github/workflows/ci-checks.yml) | PRs and pushes to `main` | Select credential-free checks by changed paths |
 | [dependency-review](.github/workflows/dependency-review.yml) | PRs matching dependency or workflow files | Dependency review |
 | [docker](.github/workflows/docker.yml) | PRs and pushes to `main` matching app or Docker workflow paths | Build, test and scan. Publish, sign and attest on eligible AWS-enabled main runs |
 | [secret-scan](.github/workflows/secret-scan.yml) | Any push, any PR, weekly or manual | Scan for secrets with Gitleaks |

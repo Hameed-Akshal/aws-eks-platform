@@ -1,28 +1,9 @@
 name: "CI checks"
 
 on:
-  push: {}
   pull_request:
-    paths:
-      - 'terraform/**'
-      - 'helm/**'
-      - 'labs/k6/**'
-      - 'labs/kind/**'
-      - 'labs/gitops/**'
-      - 'labs/rollouts/**'
-      - 'labs/gateway/**'
-      - 'labs/blackbox/**'
-      - 'labs/crossplane/**'
-      - 'labs/otel/**'
-      - 'labs/security/**'
-      - 'argocd/local/**'
-      - 'apps/**/Dockerfile'
-      - 'labs/chaos/**'
-      - 'apps/*/index.html'
-      - 'kubernetes/**'
-      - 'labs/kyverno/**'
-      - '.github/workflows/**'
-      - '.github/actionlint.yaml'
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,8 +13,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Select CI checks
+    runs-on: ubuntu-latest
+    outputs:
+      workflow: ${{ steps.paths.outputs.workflow }}
+      terraform: ${{ steps.paths.outputs.terraform }}
+      manifests: ${{ steps.paths.outputs.manifests }}
+      kind: ${{ steps.paths.outputs.kind }}
+      rollouts: ${{ steps.paths.outputs.rollouts }}
+      security: ${{ steps.paths.outputs.security }}
+      gateway: ${{ steps.paths.outputs.gateway }}
+      kyverno: ${{ steps.paths.outputs.kyverno }}
+      otel: ${{ steps.paths.outputs.otel }}
+      blackbox: ${{ steps.paths.outputs.blackbox }}
+      crossplane: ${{ steps.paths.outputs.crossplane }}
+      k6: ${{ steps.paths.outputs.k6 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        run: python3 -B .github/scripts/ci_paths.py
+
   workflow-lint:
     name: GitHub Actions workflow lint
+    needs: changes
+    if: ${{ needs.changes.outputs.workflow == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,6 +48,8 @@ jobs:
         run: ruby .github/scripts/check_aws_gate.rb
       - name: Test dev deployment input checks
         run: python3 -B .github/scripts/test_check_dev_apply.py
+      - name: Test CI path routing
+        run: python3 -B -m unittest discover -s .github/scripts -p test_ci_paths.py -v
       - name: Validate workflow syntax and expressions
         run: |
           set -euo pipefail
@@ -54,8 +63,8 @@ jobs:
 
   terraform-lint:
     name: Terraform lint & security
-    # Branch pushes are validated by the PR run; main always scans strictly.
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    needs: changes
+    if: ${{ needs.changes.outputs.terraform == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - id: terraform-checkout
@@ -96,6 +105,8 @@ jobs:
 
   manifests:
     name: Helm & manifest validation
+    needs: changes
+    if: ${{ needs.changes.outputs.manifests == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,6 +153,8 @@ jobs:
 
   kind-smoke:
     name: Local Kind smoke test
+    needs: changes
+    if: ${{ needs.changes.outputs.kind == 'true' || needs.changes.outputs.rollouts == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -152,22 +165,27 @@ jobs:
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v3.16.2
-      - name: Build and test the app on Kind
+      - name: Install Kind
         run: |
-          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
           GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+      - name: Build and test the app on Kind
+        if: needs.changes.outputs.kind == 'true'
+        run: |
           trap 'bash labs/kind/lab.sh down' EXIT
           bash labs/kind/lab.sh up
       - name: Verify Argo CD sync, canary promotion and abort on Kind
+        if: needs.changes.outputs.rollouts == 'true'
         env:
           GITOPS_REPO_URL: ${{ github.event.pull_request.head.repo.clone_url || format('{0}/{1}.git', github.server_url, github.repository) }}
         run: |
-          export PATH="$RUNNER_TEMP/kind-bin:$PATH"
           trap 'bash labs/gitops/lab.sh down --rollouts' EXIT
           bash labs/gitops/lab.sh up --rollouts
 
   local-security:
     name: Kubescape manifests and Kind CIS report
+    needs: changes
+    if: ${{ needs.changes.outputs.security == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -188,6 +206,8 @@ jobs:
 
   gateway-smoke:
     name: Local Gateway API smoke test
+    needs: changes
+    if: ${{ needs.changes.outputs.gateway == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -206,6 +226,8 @@ jobs:
 
   kyverno-policy:
     name: Kyverno policy fixtures and Kind admission
+    needs: changes
+    if: ${{ needs.changes.outputs.kyverno == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -222,6 +244,8 @@ jobs:
 
   otel-smoke:
     name: Local OpenTelemetry collector smoke test
+    needs: changes
+    if: ${{ needs.changes.outputs.otel == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -240,6 +264,8 @@ jobs:
 
   blackbox-sloth:
     name: Local Blackbox probes and Sloth error budgets
+    needs: changes
+    if: ${{ needs.changes.outputs.blackbox == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -258,6 +284,8 @@ jobs:
 
   crossplane-kind:
     name: Local Crossplane ConfigMap lifecycle
+    needs: changes
+    if: ${{ needs.changes.outputs.crossplane == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -276,6 +304,8 @@ jobs:
 
   k6-baseline:
     name: k6 color baseline (loopback only)
+    needs: changes
+    if: ${{ needs.changes.outputs.k6 == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
