@@ -27,10 +27,17 @@ interruption, remove a leftover cluster with
 
 | Identity | Verified outcome |
 |---|---|
-| Editor | Grafana maps the Keycloak group to Editor and allows saving a dashboard. |
-| Viewer | Grafana maps the group to Viewer. A dashboard creation attempt returns HTTP 403. |
+| Editor | Grafana maps the Keycloak group to Editor and allows creating and editing the shared dashboard. |
+| Viewer | Grafana maps the group to Viewer. Reading the shared dashboard succeeds and attempts to create or edit dashboards return HTTP 403. |
 | User outside the approved groups | Keycloak authenticates the user and issues an authorization code. Grafana rejects the session. |
 | Anonymous client | Grafana returns HTTP 401 for user and dashboard API requests. |
+
+The verifier reads and edits the shared dashboard through Grafana's
+[Dashboard HTTP API](https://grafana.com/docs/grafana/latest/developer-resources/api-reference/http-api/dashboard/).
+On the pinned Grafana version, the legacy `/api/dashboards/uid/…` GET
+returned HTTP 403 for the same Viewer and dashboard. The current API
+returned HTTP 200 for the read and rejected the Viewer edit. The Editor
+submits the same edit successfully, and the Viewer can read the result.
 
 This lab uses Keycloak development mode and loopback HTTP. For shared
 environments, use the [monitoring access guide](../../docs/monitoring-access.md)

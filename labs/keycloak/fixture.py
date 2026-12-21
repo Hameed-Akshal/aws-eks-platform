@@ -14,6 +14,8 @@ GRAFANA = "http://127.0.0.1:13000"
 KEYCLOAK = "http://127.0.0.1:18080"
 GROUPS = {"viewer": "grafana-viewers", "editor": "grafana-editors", "denied": "outside-monitoring"}
 CALLBACK = "/login/generic_oauth"
+DASHBOARD_UID = "monitoring-lab"
+DASHBOARD_URL = GRAFANA + f"/apis/dashboard.grafana.app/v1/namespaces/default/dashboards/{DASHBOARD_UID}"
 
 
 def seed(directory):
@@ -117,9 +119,9 @@ def browser():
     return build_opener(ProxyHandler({}), HTTPCookieProcessor(cookies), redirects), redirects
 
 
-def request(session, url, data=None, headers=None):
+def request(session, url, data=None, headers=None, method=None):
     try:
-        response = session.open(Request(url, data=data, headers=headers or {}), timeout=20)
+        response = session.open(Request(url, data=data, headers=headers or {}, method=method), timeout=20)
     except HTTPError as exc:
         response = exc
     with response:
@@ -151,9 +153,6 @@ def verify(directory):
     passwords = json.loads((directory / "passwords.json").read_text())
     anonymous, _ = browser()
     require(request(anonymous, GRAFANA + "/api/user")[0] == 401, "Anonymous user API access was allowed")
-    require(request(anonymous, GRAFANA + "/api/dashboards/uid/monitoring-lab")[0] == 401,
-            "Anonymous dashboard API access was allowed")
-    print("Anonymous requests are denied by Grafana")
 
     denied = sign_in("denied", passwords["denied"])
     require(request(denied, GRAFANA + "/api/user")[0] == 401, "Out-of-group user received a Grafana session")
@@ -169,19 +168,44 @@ def verify(directory):
     headers = {"Content-Type": "application/json", "Origin": GRAFANA}
     editor = sign_in("editor", passwords["editor"])
     editor_org = role_org(editor, "Editor")
-    dashboard = {"dashboard": {"uid": "monitoring-lab", "title": "Monitoring lab", "panels": []}}
+    dashboard = {"dashboard": {"uid": DASHBOARD_UID, "title": "Monitoring lab", "panels": []}}
     write_url = GRAFANA + "/api/dashboards/db"
     status, _, body = request(editor, write_url, json.dumps(dashboard).encode(), headers)
-    require(status == 200 and json.loads(body).get("uid") == "monitoring-lab",
+    require(status == 200 and json.loads(body).get("uid") == DASHBOARD_UID,
             f"Editor could not save the dashboard (HTTP {status})")
-    print("Editor has the Editor role and can save a dashboard")
+    # Use Grafana's resource API for reads and updates. The legacy GET can
+    # return 403 for the same Viewer even when the resource is readable here.
+    require(request(anonymous, DASHBOARD_URL)[0] == 401, "Anonymous dashboard API access was allowed")
+    print("Anonymous requests are denied by Grafana")
 
     viewer = sign_in("viewer", passwords["viewer"])
     require(role_org(viewer, "Viewer") == editor_org, "Viewer did not join the same Grafana organization")
-    dashboard["dashboard"].update(uid="viewer-write", title="Viewer write attempt")
-    status, _, _ = request(viewer, write_url, json.dumps(dashboard).encode(), headers)
+    status, _, body = request(viewer, DASHBOARD_URL)
+    require(status == 200, f"Viewer could not read the dashboard (HTTP {status})")
+    shared = json.loads(body)
+    require(shared["metadata"]["name"] == DASHBOARD_UID and shared["spec"]["title"] == "Monitoring lab",
+            "Viewer read the wrong dashboard")
+
+    new_dashboard = {"dashboard": {"uid": "viewer-write", "title": "Viewer write attempt", "panels": []}}
+    status, _, _ = request(viewer, write_url, json.dumps(new_dashboard).encode(), headers)
     require(status == 403, f"Expected Viewer dashboard creation to be denied (HTTP {status})")
-    print("Viewer has the Viewer role and cannot create a dashboard")
+
+    shared["spec"]["title"] = "Monitoring lab updated"
+    payload = json.dumps(shared).encode()
+    status, _, _ = request(viewer, DASHBOARD_URL, payload, headers, method="PUT")
+    require(status == 403, f"Expected Viewer dashboard edit to be denied (HTTP {status})")
+    status, _, body = request(viewer, DASHBOARD_URL)
+    require(status == 200 and json.loads(body)["spec"]["title"] == "Monitoring lab",
+            "Viewer edit changed the stored dashboard")
+    print("Viewer can read the shared dashboard and its edit is denied")
+
+    status, _, body = request(editor, DASHBOARD_URL, payload, headers, method="PUT")
+    require(status == 200 and json.loads(body)["spec"]["title"] == "Monitoring lab updated",
+            f"Editor could not update the same dashboard (HTTP {status})")
+    status, _, body = request(viewer, DASHBOARD_URL)
+    require(status == 200 and json.loads(body)["spec"]["title"] == "Monitoring lab updated",
+            "Viewer could not read the Editor's updated dashboard")
+    print("Editor can create and edit the same dashboard")
 
 
 if __name__ == "__main__":
